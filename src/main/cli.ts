@@ -116,6 +116,7 @@ export function runCli(): void {
   if (process.platform === 'linux' && !process.argv.includes(flag)) {
     // ponytail: Chromium picks its display platform before this code runs, so app.commandLine is too late; start once more with the flag.
     const child = spawnSync(process.execPath, [...process.argv.slice(1), flag], { stdio: 'inherit' })
+    if (child.error || child.signal) process.stderr.write(`Stopped: ${child.error?.message ?? child.signal}\n`)
     process.exit(child.status ?? 1)
   }
   // No GPU on a server.
