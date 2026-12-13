@@ -2,6 +2,13 @@
 
 All notable changes to FiveM Portal Push. Versions follow [semantic versioning](https://semver.org/); the newest is on top.
 
+## [2.1.0](https://github.com/Anytnq/fivem-portal-check/compare/v2.0.0...v2.1.0) (2026-12-13)
+
+
+### New Features
+
+* headless Linux server build ([#5](https://github.com/Anytnq/fivem-portal-check/issues/5)) ([7961a9b](https://github.com/Anytnq/fivem-portal-check/commit/7961a9b3117e8bef3cb9b04fc7347e64f70ede86))
+
 ## [2.0.0](https://github.com/Anytnq/fivem-portal-check/compare/v1.11.0...v2.0.0) (2026-12-13)
 
 

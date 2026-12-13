@@ -1,6 +1,6 @@
 {
   "name": "fivem-portal-check",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Keep FiveM server scripts up to date from the Cfx.re Portal and download your assets in bulk",
   "main": "./out/main/index.js",
   "scripts": {
