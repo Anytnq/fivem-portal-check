@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/servers.gif" alt="Server page updating every outdated script at once" width="100%">
+  <img src="docs/servers.gif" alt="Server page downloading the new versions of every outdated script at once" width="100%">
 </p>
 
 > [!NOTE]
@@ -44,12 +44,12 @@ Keeping a FiveM server current used to mean opening the portal, checking every s
 
 ## Features
 
-The bar on the left has two pages: **Server** keeps the scripts in your server folders up to date, and **Download** gets many assets from your account at once.
+The bar on the left has two pages: **Server** finds the outdated scripts in your server folders and downloads their new versions for your team, and **Download** gets many assets from your account at once.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/servers.gif" alt="Server page updating every outdated script at once"><br>
+      <img src="docs/servers.gif" alt="Server page downloading the new versions of every outdated script at once"><br>
       <b>Server</b><br>
       <sub>See which scripts in your server are outdated and download their new versions, one, all, or every hour on its own. Your team installs them.</sub>
     </td>
@@ -97,7 +97,8 @@ From 3.0 the app no longer replaces anything in your server and no longer update
 1. Install 3.0 by hand from [Releases](../../releases); 2.x does not find it on its own.
 2. Pick a download folder outside your server folders on the **Server** page. New versions go to `<download folder>/server-updates`, and your team installs them.
 3. The `<server folder>.portal-push` backup folders of 2.x are no longer used; delete them once you do not need the old copies.
-4. In Discord, `/download` takes the place of `/update`. In MCP clients, `download_server_updates` and `cancel_server_download` take the place of `update_server_scripts` and `cancel_server_update`.
+4. On a [Linux server](#linux-server), add `downloadDir` to `config.json` and give the service user write access to it; `backup` and `keep` there are ignored now.
+5. In Discord, `/download` takes the place of `/update`. In MCP clients, `download_server_updates` and `cancel_server_download` take the place of `update_server_scripts` and `cancel_server_update`.
 
 ## Server updates
 
@@ -108,7 +109,7 @@ From 3.0 the app no longer replaces anything in your server and no longer update
 The **Server** page finds the scripts in your server that are behind the portal and downloads their new versions. It never installs them: the app only reads the server folders, and your team copies the new version in after a look. Add the folder that holds your resources (for example `server-data/resources`); every folder with an `fxmanifest.lua` under it shows up, `[category]` folders included.
 
 - **Download folder.** Set it on the Server page or the Download page; both use the same one. New versions of server scripts go to `<download folder>/server-updates/<asset>/<version>`, unpacked, with every resource of the asset's zip in it. The download folder must lie outside your server folders, so nothing the app writes can end up in the server.
-- **Matching.** A script is matched to an asset granted to you: first a link you picked by hand, then an install the app saw before, then the asset the Download page unpacked there, then the same name (case, spaces and dashes ignored). Your own assets are in the granted list too. Anything else shows under **Not matched**, where **Link** picks the asset by hand. A match by name could be another seller's script with the same name, so check the asset shown under the script name.
+- **Matching.** A script is matched to an asset granted to you: first a link you picked by hand, then an install the app saw before, then the asset the Download page of an older version unpacked there, then the same name (case, spaces and dashes ignored). Your own assets are in the granted list too. Anything else shows under **Not matched**, where **Link** picks the asset by hand. A match by name could be another seller's script with the same name, so check the asset shown under the script name.
 - **Versions.** The installed version comes from `fxmanifest.lua`, the portal version is the one the portal website would give you. A version that can not be compared shows as **Unknown** and can still be downloaded. When your team installs a download, the app sees the new `fxmanifest.lua` on the next check and from then on knows which portal version is installed, even if the numbers do not compare.
 - **Few portal requests.** A check reads the granted list once, and the versions only of matched assets that changed since the last check, one after another. The Cfx.re firewall blocks apps that ask too much, so nothing else is read.
 - **Downloading.** **Download** on a row, or **Download all**, fetches the newest version. The row then shows **Downloaded**; click it to open the folder. It stays that way until the new version is in the server. Other scripts of the same asset share the download. Open copies (no `.fxap` file, for example your own script under development) are marked, since the portal gives the encrypted build.
@@ -126,7 +127,7 @@ The **Download** page in the left bar has two lists: **Granted to me** (assets y
 - Each asset downloads its newest active version, the same one the portal website gives you: the newest non-beta, or the newest beta when there is nothing else. Assets that are disabled or have no active version can not be ticked.
 - Granted assets that changed since your last download carry an **Updated** tag, and **Select updated** ticks all of them.
 - Downloads run one after another. Each one is saved as `<asset name>-<version>.zip`. A file that is already there is never overwritten: the new zip gets a ` (2)` suffix, as does the second of two assets with the same name in one batch. A cancelled or failed download leaves no half file behind.
-- With **Unzip into folders** on, every zip is unpacked into the download folder under the folder names inside it, and then deleted. Folders with free names go in at once. When a name is already taken, nothing there is touched until the batch ends: one list then shows every taken name, and you pick **Skip** or **Replace** for each, or **Skip all** / **Replace all**. A folder the same asset unpacked before starts on Replace, anything else on Skip, and closing the list skips them all. Replace moves the old folder aside, puts the new one in and then deletes the old one; if the old folder is in use (a running server), it stays and that asset shows an error. An asset whose folders were all skipped is marked as skipped. The app remembers which asset unpacked what in a `.portal-push-unzipped.json` file in that folder. Zips that would unpack to more than 8 GB or 200,000 files are refused.
+- With **Unzip into folders** on, every zip is unpacked into the download folder under the folder names inside it, and then deleted. Folders with free names go in at once. When a name is already taken, nothing there is touched until the batch ends: one list then shows every taken name, and you pick **Skip** or **Replace** for each, or **Skip all** / **Replace all**. A folder the same asset unpacked before starts on Replace, anything else on Skip, and closing the list skips them all. Replace moves the old folder aside, puts the new one in and then deletes the old one; if the old folder is in use by another program, it stays and that asset shows an error. The download folder must lie outside your server folders, so this never touches the server. An asset whose folders were all skipped is marked as skipped. The app remembers which asset unpacked what in a `.portal-push-unzipped.json` file in that folder. Zips that would unpack to more than 8 GB or 200,000 files are refused.
 
 ## Discord bot
 
@@ -331,7 +332,7 @@ Nothing is sent anywhere except to `portal-api.cfx.re`, `portal.cfx.re`, `forum.
 npm install
 npm run dev          # start the app with hot reload for the UI
 npm run typecheck
-npm test             # unit tests (vitest): MCP tools, the HTTP guard, the Discord posts and the headless encryption
+npm test             # unit tests (vitest): MCP tools, the HTTP guard, the Discord posts, the headless encryption and the download folder check
 npm run build        # compile main, preload and renderer into out/
 npm run dist         # build the installer and portable exe into dist/
 npm run icons        # regenerate icons from build/icon.svg
@@ -355,7 +356,7 @@ On Windows, Electron can not read the terminal, so `login` and `discord-token` o
 
 ```
 src/
-  main/        Electron main process: portal API, login, downloads, server updates, Discord bot,
+  main/        Electron main process: portal API, login, downloads, server checks and update downloads, Discord bot,
                the headless commands for Linux (cli.ts) and their encryption (headless.ts)
     mcp/       the MCP server: tools, the app backend behind them, the local HTTP endpoint
   preload/     the window.api bridge
