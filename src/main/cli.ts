@@ -1,3 +1,4 @@
+import { spawnSync } from 'child_process'
 import { app } from 'electron'
 import { createInterface } from 'readline'
 import { busy } from './busy'
@@ -111,8 +112,13 @@ async function run(): Promise<void> {
 
 /** Everything without a window. Exits when a one-off command is done; `serve` keeps running. */
 export function runCli(): void {
-  // No screen and no GPU on a server.
-  app.commandLine.appendSwitch('ozone-platform', 'headless')
+  const flag = '--ozone-platform=headless'
+  if (process.platform === 'linux' && !process.argv.includes(flag)) {
+    // ponytail: Chromium picks its display platform before this code runs, so app.commandLine is too late; start once more with the flag.
+    const child = spawnSync(process.execPath, [...process.argv.slice(1), flag], { stdio: 'inherit' })
+    process.exit(child.status ?? 1)
+  }
+  // No GPU on a server.
   app.disableHardwareAcceleration()
   process.umask(0o077)
   app.on('window-all-closed', () => undefined)
