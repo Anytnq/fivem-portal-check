@@ -84,19 +84,16 @@ export interface DownloadProgress {
 export interface ServerSettings {
   /** Server folders; every folder with an fxmanifest.lua under them is a script. */
   dirs: string[]
-  /** Check and install new versions on a timer while the app is open. */
+  /** Check and download new versions on a timer while the app is open. Nothing on the server is changed. */
   auto: boolean
   /** Minutes between automatic checks. */
   interval: number
-  /** Move the old folder to backups instead of deleting it. */
-  backup: boolean
-  /** Files of the old folder copied over the new version, as zip-rule patterns (config.lua, data/*.json). */
-  keep: string[]
   /** Scripts linked to a granted asset by hand: script path to grant id. */
   links: Record<string, number>
 }
 
-export type ServerScriptStatus = 'latest' | 'outdated' | 'unknown' | 'unmatched'
+/** downloaded: the newest version is in the download folder, waiting to be installed by hand. */
+export type ServerScriptStatus = 'latest' | 'outdated' | 'downloaded' | 'unknown' | 'unmatched'
 
 export interface ServerScript {
   path: string
@@ -107,17 +104,19 @@ export interface ServerScript {
   folder: string
   /** From fxmanifest.lua. */
   version: string | null
-  /** Has the .fxap file of an Asset Escrow copy. Only these are updated automatically. */
+  /** Has the .fxap file of an Asset Escrow copy; one without looks like an open source copy. */
   escrowed: boolean
   grantId: number | null
   assetName: string | null
   author: string | null
-  /** How the asset was found: a hand link, the app's own install, a Download page unpack, or only the name. Name matches are never updated automatically. */
+  /** How the asset was found: a hand link, an install the app saw, a Download page unpack, or only the name. */
   matchedBy: 'link' | 'installed' | 'download' | 'name' | null
   portalVersion: string | null
   status: ServerScriptStatus
   /** Why the status is what it is, when that is not obvious. */
   note: string | null
+  /** Where the newest version was downloaded to, when status is downloaded. */
+  downloadedTo: string | null
 }
 
 export interface GrantChoice {
@@ -154,7 +153,7 @@ export interface PortalAssetDetail {
   versions: PortalVersion[]
 }
 
-/** What one script update did, for the Discord post and the MCP status. */
+/** What one script download did, for the Discord post and the MCP status. */
 export interface ServerUpdateResult {
   path: string
   name: string
@@ -173,7 +172,7 @@ export interface DiscordSettings {
   enabled: boolean
   /** Channel the bot posts to; its server is where the slash commands are added. */
   channel: string
-  /** Role allowed to run /check and /update, besides members who can manage the server. Empty: only those. */
+  /** Role allowed to run /check and /download, besides members who can manage the server. Empty: only those. */
   roleId: string
 }
 
@@ -218,15 +217,3 @@ export interface IgnoreRule {
 
 export type AuthState = 'unknown' | 'checking' | 'loggedIn' | 'loggedOut'
 
-/** Only the open source copy, of the version in fxmanifest.lua. */
-export type AppUpdateStatus = 'unsupported' | 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error'
-
-export interface AppUpdateState {
-  status: AppUpdateStatus
-  current: string
-  version: string | null
-  notes: string
-  percent: number
-  portable: boolean
-  error: string | null
-}

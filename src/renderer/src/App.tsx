@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { AppConfig, AuthState } from '../../shared/types'
 import AccountButton, { type LoginMethod } from './components/AccountButton'
-import AppUpdateDialog from './components/AppUpdateDialog'
 import DownloadsPage from './components/DownloadsPage'
 import ServersPage from './components/ServersPage'
 import NavRail, { type Page } from './components/NavRail'
 import { TooltipProvider } from './components/ui/tooltip'
-import { useAppUpdate } from './hooks'
 import { errorMessage, isAuthError } from './lib'
 
 export default function App() {
@@ -16,17 +14,6 @@ export default function App() {
   const [auth, setAuth] = useState<AuthState>('checking')
   const [authError, setAuthError] = useState<string | null>(null)
   const [waiting, setWaiting] = useState<LoginMethod | null>(null)
-  const appUpdate = useAppUpdate()
-  const [updateOpen, setUpdateOpen] = useState(false)
-  const announced = useRef<string | null>(null)
-
-  // Each new version opens the update screen once; after "Later" it waits in the nav rail.
-  useEffect(() => {
-    if (appUpdate?.status !== 'available' || appUpdate.version === announced.current) return
-    announced.current = appUpdate.version
-    setUpdateOpen(true)
-  }, [appUpdate])
-
   const onAuthError = useCallback((e: unknown) => {
     if (isAuthError(e)) setAuth('loggedOut')
   }, [])
@@ -75,8 +62,7 @@ export default function App() {
   return (
     <TooltipProvider>
       <div className="flex h-full">
-        <NavRail page={page} onPage={openPage} config={config} onConfig={setConfig} appUpdate={appUpdate} onShowUpdate={() => setUpdateOpen(true)} />
-        {appUpdate?.version && <AppUpdateDialog state={appUpdate} open={updateOpen} onOpenChange={setUpdateOpen} />}
+        <NavRail page={page} onPage={openPage} config={config} onConfig={setConfig} />
         {/* Every page stays mounted once opened, so a long run keeps its progress while you look at another page. */}
         {config &&
           (['servers', 'downloads'] as const).map(

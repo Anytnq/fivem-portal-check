@@ -8,7 +8,7 @@ function fakeBackend(): McpBackend {
     serverStatus: vi.fn(() => ({ scripts: [] })),
     checkServers: vi.fn(() => 'Check started.'),
     updateServers: vi.fn(() => ({ started: [], skipped: [] })),
-    cancelServerUpdate: vi.fn(() => 'No server update is running.'),
+    cancelServerUpdate: vi.fn(() => 'No server download is running.'),
     linkServerScript: vi.fn(async () => 'linked'),
     listDownloadable: vi.fn(async () => []),
     download: vi.fn(async () => ({ jobId: 'j' })),
@@ -39,31 +39,32 @@ describe('MCP tools', () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'cancel_download',
-        'cancel_server_update',
+        'cancel_server_download',
         'check_server_scripts',
         'download_assets',
+        'download_server_updates',
         'download_status',
         'find_portal_assets',
         'link_server_script',
         'list_downloadable_assets',
         'portal_asset',
         'server_status',
-        'update_server_scripts',
         'upgrade_for_enhanced'
       ].sort()
     )
-    expect(tools.find((t) => t.name === 'update_server_scripts')?.annotations?.destructiveHint).toBe(true)
+    // It only downloads: nothing on the server changes.
+    expect(tools.find((t) => t.name === 'download_server_updates')?.annotations?.destructiveHint).toBe(false)
     expect(tools.find((t) => t.name === 'portal_asset')?.annotations?.readOnlyHint).toBe(true)
     expect(tools.find((t) => t.name === 'upgrade_for_enhanced')?.annotations?.readOnlyHint).toBe(false)
   })
 
-  it('updates every outdated script when no script is named, open copies only when asked', async () => {
+  it('downloads every outdated script when no script is named', async () => {
     const backend = fakeBackend()
     const client = await connect(backend)
-    await client.callTool({ name: 'update_server_scripts', arguments: {} })
-    expect(backend.updateServers).toHaveBeenLastCalledWith('outdated', false)
-    await client.callTool({ name: 'update_server_scripts', arguments: { scripts: ['bodycam'], include_open_copies: true } })
-    expect(backend.updateServers).toHaveBeenLastCalledWith(['bodycam'], true)
+    await client.callTool({ name: 'download_server_updates', arguments: {} })
+    expect(backend.updateServers).toHaveBeenLastCalledWith('outdated')
+    await client.callTool({ name: 'download_server_updates', arguments: { scripts: ['bodycam'] } })
+    expect(backend.updateServers).toHaveBeenLastCalledWith(['bodycam'])
   })
 
   it('downloads every updated granted asset by default and skips taken folders', async () => {

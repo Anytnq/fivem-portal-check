@@ -13,7 +13,7 @@ import { getConfig } from './store'
 
 const help = `FiveM Portal Check for a server without a screen.
 
-  serve            Run server updates, the Discord bot and the MCP server (the systemd service runs this)
+  serve            Check for new script versions and download them, run the Discord bot and the MCP server (the systemd service runs this)
   login            Log in to the Cfx.re Portal with a link you open in your own browser
   logout           Forget the portal session
   discord-token    Save the Discord bot token, read from stdin
@@ -72,7 +72,7 @@ async function serve(): Promise<void> {
   onServerEvent(postServerEvent)
   syncDiscord((s) => log('headless', `discord ${s.status}${s.bot ? ` as ${s.bot}` : ''}${s.error ? `: ${s.error}` : ''}`))
   const { dirs, auto, interval } = getConfig().servers
-  log('headless', `${dirs.length} server folder(s), automatic updates ${auto ? `every ${interval} min` : 'off'}`)
+  log('headless', `${dirs.length} server folder(s), automatic downloads ${auto ? `every ${interval} min` : 'off'}, download folder ${getConfig().downloadDir ?? 'not set'}`)
   startServers(
     () => undefined,
     () => undefined,

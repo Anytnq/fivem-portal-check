@@ -1,8 +1,8 @@
-import { faGear, faPlus, faXmark } from '@fortawesome/free-solid-svg-icons'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faGear } from '@fortawesome/free-solid-svg-icons'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useState, type ReactNode } from 'react'
-import type { AppConfig, AppUpdateState, DiscordState, McpState } from '../../../shared/types'
+import { repoUrl } from '../../../shared/links'
+import type { AppConfig, DiscordState, McpState } from '../../../shared/types'
 import { cn, errorMessage } from '@/lib'
 import { Button } from './ui/button'
 import { Group, Row } from './ui/group'
@@ -89,40 +89,6 @@ function SecretRow({ label, saved, placeholder, onSave }: { label: string; saved
 }
 
 /** A list of paths or patterns as chips, with an input to add one. */
-function PatternRows({ items, placeholder, addLabel, onSave }: { items: string[]; placeholder: string; addLabel: string; onSave: (items: string[]) => void }) {
-  const [draft, setDraft] = useState('')
-  const add = () => {
-    if (!draft.trim()) return
-    onSave([...items, draft])
-    setDraft('')
-  }
-  return (
-    <>
-      {items.length > 0 && (
-        <Row className="flex-wrap gap-1.5">
-          {items.map((item) => (
-            <span key={item} className="inline-flex h-7 items-center gap-1.5 rounded-md bg-fill pr-1 pl-2.5 font-mono text-footnote">
-              {item}
-              <button
-                onClick={() => onSave(items.filter((d) => d !== item))}
-                aria-label={`Remove ${item}`}
-                className="grid size-5 cursor-pointer place-items-center rounded text-caption text-label-3 transition-colors duration-150 hover:text-red"
-              >
-                <FontAwesomeIcon icon={faXmark} />
-              </button>
-            </span>
-          ))}
-        </Row>
-      )}
-      <Row>
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={placeholder} spellCheck={false} className={inputClass} />
-        <Button variant="tinted" size="icon" icon={faPlus} aria-label={addLabel} disabled={!draft.trim()} onClick={add} />
-      </Row>
-    </>
-  )
-}
-
-/** The Discord bot: posts server updates to a channel and takes /status, /check and /update. The token never reaches this window. */
 function DiscordBot({ config, onConfig }: { config: AppConfig; onConfig: (c: AppConfig) => void }) {
   const [state, setState] = useState<DiscordState | null>(null)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
@@ -154,7 +120,7 @@ function DiscordBot({ config, onConfig }: { config: AppConfig; onConfig: (c: App
     <Group
       header="Discord bot"
       boxClassName="bg-elevated"
-      footer="Posts new versions and finished updates to the channel, and adds /status, /check and /update to its server while the app is open. /check and /update need Manage Server or the role below. Make a bot in the Discord Developer Portal and invite it with the bot and applications.commands scopes. The token is stored encrypted on this PC."
+      footer="Posts new versions and finished downloads to the channel, and adds /status, /check and /download to its server while the app is open. /check and /download need Manage Server or the role below. Make a bot in the Discord Developer Portal and invite it with the bot and applications.commands scopes. The token is stored encrypted on this PC."
     >
       <Row>
         <span className="min-w-0 flex-1">
@@ -165,7 +131,7 @@ function DiscordBot({ config, onConfig }: { config: AppConfig; onConfig: (c: App
       </Row>
       <SecretRow label="Bot token" saved={config.discordToken} placeholder="Paste the bot token" onSave={(v) => run(() => window.api.setDiscordToken(v))} />
       <TextRow label="Channel ID" value={discord.channel} placeholder="Right click the channel, Copy Channel ID" onSave={(v) => run(() => window.api.setDiscord({ channel: v }))} />
-      <TextRow label="Role ID" value={discord.roleId} placeholder="Role that may run /check and /update (optional)" onSave={(v) => run(() => window.api.setDiscord({ roleId: v }))} />
+      <TextRow label="Role ID" value={discord.roleId} placeholder="Role that may run /check and /download (optional)" onSave={(v) => run(() => window.api.setDiscord({ roleId: v }))} />
       <Row>
         <Button variant="tinted" size="sm" disabled={!config.discordToken || !discord.channel} onClick={test}>
           Send test message
@@ -206,7 +172,7 @@ function AiTools({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
     <Group
       header="AI tools (MCP)"
       boxClassName="bg-elevated"
-      footer="Lets Claude Code and other MCP clients on this PC check and update your server scripts, download assets, look up portal versions and upgrade a version for GTA V Enhanced, with the same locks and rules as the pages. Only this PC can connect, and only with the token inside the copied command."
+      footer="Lets Claude Code and other MCP clients on this PC check your server scripts and download their new versions, download assets, look up portal versions and upgrade a version for GTA V Enhanced, with the same locks and rules as the pages. Only this PC can connect, and only with the token inside the copied command."
     >
       <Row>
         <span className="min-w-0 flex-1">
@@ -235,32 +201,24 @@ function AiTools({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
   )
 }
 
-function AppVersion({ state, onShowUpdate }: { state: AppUpdateState; onShowUpdate: () => void }) {
-  const pending = state.status === 'available' || state.status === 'downloading' || state.status === 'ready'
-  const text = state.status === 'unsupported' ? 'Updates work in the installed app.' : state.status === 'latest' ? 'This is the newest version.' : state.status === 'error' ? state.error : null
+/** No self-update: new versions are installed by hand from the releases page. */
+function AppVersion() {
+  const [version, setVersion] = useState<string | null>(null)
+  useEffect(() => {
+    window.api.appVersion().then(setVersion)
+  }, [])
 
   return (
-    <Group header="App" boxClassName="bg-elevated">
+    <Group header="App" boxClassName="bg-elevated" footer="The app does not update itself. Install a new version by hand when you want it.">
       <Row>
         <span className="text-body">Version</span>
-        <span className="font-mono text-label-2 tabular-nums">{state.current}</span>
+        <span className="font-mono text-label-2 tabular-nums">{version}</span>
         <span className="ml-auto">
-          {pending ? (
-            <Button variant="tinted" size="sm" onClick={onShowUpdate}>
-              Update to {state.version}
-            </Button>
-          ) : (
-            <Button variant="tinted" size="sm" busy={state.status === 'checking'} disabled={state.status === 'unsupported'} onClick={() => window.api.checkAppUpdate()}>
-              Check for updates
-            </Button>
-          )}
+          <Button variant="tinted" size="sm" onClick={() => window.open(`${repoUrl}/releases`)}>
+            Releases
+          </Button>
         </span>
       </Row>
-      {text && (
-        <Row>
-          <span className={cn('min-w-0 flex-1 text-footnote break-words', state.status === 'error' ? 'text-red' : 'text-label-2')}>{text}</span>
-        </Row>
-      )}
     </Group>
   )
 }
@@ -268,13 +226,11 @@ function AppVersion({ state, onShowUpdate }: { state: AppUpdateState; onShowUpda
 interface SettingsProps {
   config: AppConfig | null
   onConfig: (cfg: AppConfig) => void
-  appUpdate: AppUpdateState | null
-  onShowUpdate: () => void
   /** The button that opens Settings; a small gear when left out. */
   trigger?: ReactNode
 }
 
-export default function SettingsButton({ config, onConfig, appUpdate, onShowUpdate, trigger }: SettingsProps) {
+export default function SettingsButton({ config, onConfig, trigger }: SettingsProps) {
   const [error, setError] = useState<string | null>(null)
 
   const run = async (fn: () => Promise<AppConfig>) => {
@@ -306,7 +262,7 @@ export default function SettingsButton({ config, onConfig, appUpdate, onShowUpda
           <header className="flex items-center gap-3 border-b border-separator/60 px-5 py-3.5">
             <div className="min-w-0 flex-1">
               <Dialog.Title className="text-headline font-semibold">Settings</Dialog.Title>
-              <Dialog.Description className="truncate text-footnote text-label-2">Server updates, Discord, AI tools and the app.</Dialog.Description>
+              <Dialog.Description className="truncate text-footnote text-label-2">Discord, AI tools and the app.</Dialog.Description>
             </div>
             <Dialog.Close asChild>
               <Button variant="prominent">Done</Button>
@@ -317,26 +273,11 @@ export default function SettingsButton({ config, onConfig, appUpdate, onShowUpda
             <div className="flex min-h-0 flex-col gap-7 overflow-y-auto px-5 pt-5 pb-6">
               {error && <p className="rounded-[10px] bg-red/15 px-4 py-2.5 text-footnote text-red">{error}</p>}
 
-              <Group
-                header="Server updates"
-                boxClassName="bg-elevated"
-                footer="When the Server page installs a new version, files of the old folder that match these patterns are copied over the new one, for example config.lua or data/. A carried over config may miss options the new version added. With backups off, the old folder is deleted."
-              >
-                <Row>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body">Back up the old folder</span>
-                    <span className="block text-caption text-label-2">Moved to &lt;server folder&gt;.portal-push\backups, the newest 3 of each script are kept</span>
-                  </span>
-                  <Switch checked={config.servers.backup} onCheckedChange={(v) => run(() => window.api.setServerSettings({ backup: v }))} label="Back up the old folder" />
-                </Row>
-                <PatternRows items={config.servers.keep} placeholder="Keep a file like config.lua or data/" addLabel="Add pattern" onSave={(keep) => run(() => window.api.setServerSettings({ keep }))} />
-              </Group>
-
               <DiscordBot config={config} onConfig={onConfig} />
 
               <AiTools config={config} onConfig={onConfig} />
 
-              {appUpdate && <AppVersion state={appUpdate} onShowUpdate={onShowUpdate} />}
+              <AppVersion />
             </div>
           )}
         </Dialog.Content>

@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { demoApi } from './demo'
-import type { AppConfig, DiscordSettings, DiscordState, McpSettings, McpState, AppUpdateState, ConflictChoice, DownloadConflict, DownloadEntity, DownloadProgress, DownloadResult, Downloadable, ServerProgress, ServerSettings, ServerState } from '../shared/types'
+import type { AppConfig, DiscordSettings, DiscordState, McpSettings, McpState, ConflictChoice, DownloadConflict, DownloadEntity, DownloadProgress, DownloadResult, Downloadable, ServerProgress, ServerSettings, ServerState } from '../shared/types'
 
 async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
   const res = await ipcRenderer.invoke(channel, ...args)
@@ -23,11 +23,7 @@ const api = {
   browserLogin: () => call<boolean>('auth:browserLogin'),
   cancelBrowserLogin: () => call<void>('auth:cancelBrowserLogin'),
   openExtensionFolder: () => call<string>('extension:open'),
-  getAppUpdate: () => call<AppUpdateState>('appUpdate:get'),
-  checkAppUpdate: () => call<void>('appUpdate:check'),
-  downloadAppUpdate: () => call<void>('appUpdate:download'),
-  installAppUpdate: () => call<void>('appUpdate:install'),
-  onAppUpdate: (cb: (s: AppUpdateState) => void) => on('appUpdate:state', cb),
+  appVersion: () => call<string>('app:version'),
   openLog: () => call<string>('log:open'),
   listDownloadables: (entity: DownloadEntity) => call<Downloadable[]>('downloads:list', entity),
   pickDownloadDir: () => call<AppConfig>('downloads:pickDir'),
@@ -43,9 +39,9 @@ const api = {
   checkServers: () => call<void>('servers:check'),
   updateServerScripts: (paths: string[]) => call<{ done: number; failed: number }>('servers:update', paths),
   cancelServerUpdates: () => call<void>('servers:cancel'),
-  setServerSettings: (patch: Partial<Pick<ServerSettings, 'auto' | 'interval' | 'backup' | 'keep'>>) => call<AppConfig>('servers:settings', patch),
+  setServerSettings: (patch: Partial<Pick<ServerSettings, 'auto' | 'interval'>>) => call<AppConfig>('servers:settings', patch),
   linkServerScript: (path: string, grantId: number | null) => call<void>('servers:link', path, grantId),
-  openServerBackups: (server: string) => call<string>('servers:openBackups', server),
+  openServerDownload: (path: string) => call<string>('servers:openDownload', path),
   onServerState: (cb: (s: ServerState) => void) => on('servers:state', cb),
   onServerProgress: (cb: (p: ServerProgress) => void) => on('servers:progress', cb),
   mcpState: () => call<McpState>('mcp:state'),

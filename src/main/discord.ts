@@ -6,7 +6,7 @@ import { serverState } from './servers'
 import { getConfig } from './store'
 
 // A Discord bot over the gateway, without a library: it posts server updates to one channel and answers
-// /status, /check and /update in that channel's server while the app is open.
+// /status, /check and /download in that channel's server while the app is open.
 
 const api = 'https://discord.com/api/v10'
 const gateway = 'wss://gateway.discord.gg/?v=10&encoding=json'
@@ -70,7 +70,7 @@ function lines(items: string[], max = 25): string {
   return shown.join('\n').slice(0, 4000)
 }
 
-const outdatedLine = (s: ServerScript): string => `${code(s.name)} ${s.version ?? '?'} → **${s.portalVersion}**${s.escrowed ? '' : ' · open copy, update by hand'}`
+const outdatedLine = (s: ServerScript): string => `${code(s.name)} ${s.version ?? '?'} → **${s.portalVersion}**${s.status === 'downloaded' ? ' · downloaded, install it' : ''}`
 
 const sourceText: Record<ServerUpdateSource, string> = { app: 'from the app', auto: 'automatically', mcp: 'by an AI tool', discord: 'from Discord' }
 
@@ -81,10 +81,10 @@ export function eventEmbed(e: ServerEvent) {
   const ok = e.results.filter((r) => r.ok)
   const bad = e.results.filter((r) => !r.ok)
   return {
-    title: bad.length ? `${ok.length} updated, ${bad.length} failed` : ok.length === 1 ? 'Script updated' : `${ok.length} scripts updated`,
+    title: bad.length ? `${ok.length} downloaded, ${bad.length} failed` : ok.length === 1 ? 'Update downloaded' : `${ok.length} updates downloaded`,
     color: bad.length ? red : green,
     description: lines([...ok.map((r) => `✅ ${code(r.name)} ${r.message}`), ...bad.map((r) => `❌ ${code(r.name)} ${r.message.slice(0, 180)}`)]),
-    footer: { text: `Updated ${sourceText[e.source]}. The server loads the new files on its next restart or ensure.` }
+    footer: { text: `Downloaded ${sourceText[e.source]}. Nothing on the server was changed: install the new versions by hand.` }
   }
 }
 
@@ -107,7 +107,7 @@ export async function testDiscord(): Promise<string> {
   if (!snowflake.test(channel)) throw new Error('Add the channel ID in Settings.')
   await rest(`/channels/${channel}/messages`, {
     method: 'POST',
-    body: JSON.stringify({ embeds: [{ title: 'FiveM Portal Check is connected', color: green, description: 'Server updates are posted here. Try /status.' }], allowed_mentions: { parse: [] } })
+    body: JSON.stringify({ embeds: [{ title: 'FiveM Portal Check is connected', color: green, description: 'New versions and downloads are posted here. Try /status.' }], allowed_mentions: { parse: [] } })
   })
   return 'Test message sent.'
 }
@@ -118,8 +118,8 @@ const commands = [
   { name: 'status', description: 'Which server scripts are outdated', type: 1 },
   { name: 'check', description: 'Check the portal for new versions now', type: 1 },
   {
-    name: 'update',
-    description: 'Update a server script, or every outdated one',
+    name: 'download',
+    description: 'Download the new version of a server script, or of every outdated one',
     type: 1,
     options: [{ type: 3, name: 'script', description: 'Script folder name; leave empty for every outdated script', required: false, autocomplete: true }]
   }
@@ -146,13 +146,13 @@ function allowed(i: Interaction): boolean {
 function statusEmbed() {
   const s = serverState()
   const rows = s.scripts ?? []
-  const outdated = rows.filter((r) => r.status === 'outdated')
+  const outdated = rows.filter((r) => r.status === 'outdated' || r.status === 'downloaded')
   const unknown = rows.filter((r) => r.status === 'unknown').length
   const checked = s.checkedAt ? `<t:${Math.floor(Date.parse(s.checkedAt) / 1000)}:R>` : 'never'
   return {
     title: outdated.length ? `${outdated.length} of ${rows.length} scripts outdated` : `All ${rows.length} scripts up to date`,
     color: outdated.length ? orange : green,
-    description: [lines(outdated.map(outdatedLine)), `Last check ${checked}${unknown ? ` · ${unknown} could not be compared` : ''}${s.checking ? ' · checking now' : s.updating ? ' · updating now' : ''}`]
+    description: [lines(outdated.map(outdatedLine)), `Last check ${checked}${unknown ? ` · ${unknown} could not be compared` : ''}${s.checking ? ' · checking now' : s.updating ? ' · downloading now' : ''}`]
       .filter(Boolean)
       .join('\n\n')
   }
@@ -186,10 +186,10 @@ async function onInteraction(i: Interaction): Promise<void> {
     if (name === 'check') {
       await checkServersNow()
       await edit(i, { embeds: [statusEmbed()], allowed_mentions: { parse: [] } })
-    } else if (name === 'update') {
-      const { started, skipped } = startServerUpdate(option?.value ? [option.value] : 'outdated', false, 'discord')
+    } else if (name === 'download') {
+      const { started, skipped } = startServerUpdate(option?.value ? [option.value] : 'outdated', 'discord')
       const text = [
-        started.length ? `Updating ${started.map(code).join(', ')}. The result is posted here when it ends.` : 'Nothing to update.',
+        started.length ? `Downloading ${started.map(code).join(', ')}. The result is posted here when it ends.` : 'Nothing to download.',
         ...skipped.map((s) => `Skipped ${code(s.name)}: ${s.reason}.`)
       ]
       await edit(i, { content: lines(text), allowed_mentions: { parse: [] } })
