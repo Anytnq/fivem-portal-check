@@ -127,7 +127,8 @@ export async function logout(): Promise<void> {
 }
 
 function hiddenWindow(): BrowserWindow {
-  return new BrowserWindow({ show: false, webPreferences: { session: cfxSession(), backgroundThrottling: false } })
+  // Headless, a normal window crashes Chromium; an offscreen one needs no display.
+  return new BrowserWindow({ show: false, webPreferences: { session: cfxSession(), backgroundThrottling: false, offscreen: headless } })
 }
 
 function isLoggedInPortalUrl(url: string): boolean {
