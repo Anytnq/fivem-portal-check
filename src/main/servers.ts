@@ -162,7 +162,8 @@ export { real as realServerDir }
 export function downloadDirProblem(download: string | null, dirs: string[]): string | null {
   if (!download) return null
   const d = real(download)
-  const server = dirs.find((s) => s === d || isInside(s, d) || isInside(d, s))
+  // Both sides resolved: a hand-edited config or a short Windows path (RUNNER~1) must not slip past.
+  const server = dirs.map(real).find((s) => isInside(s, d) || isInside(d, s))
   return server ? `The download folder ${d} and the server folder ${server} overlap. Pick a download folder outside your server folders.` : null
 }
 
