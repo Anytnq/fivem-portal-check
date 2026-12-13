@@ -5,7 +5,7 @@
 <p align="center">
   <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Anytnq/fivem-portal-check?style=flat-square&color=36ff9f&labelColor=111"></a>
   <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Anytnq/fivem-portal-check/total?style=flat-square&color=36ff9f&labelColor=111"></a>
-  <img alt="Windows" src="https://img.shields.io/badge/platform-Windows-36ff9f?style=flat-square&labelColor=111">
+  <img alt="Windows and Linux server" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20server-36ff9f?style=flat-square&labelColor=111">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-36ff9f?style=flat-square&labelColor=111">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-36ff9f?style=flat-square&labelColor=111"></a>
 </p>
@@ -13,7 +13,7 @@
 <p align="center">
   <b>Keep the scripts in your FiveM server up to date from the Cfx.re Portal, and download your assets in bulk.</b><br>
   Outdated scripts found and updated on their own, granted and own assets downloaded and unpacked in one go.<br>
-  With a Discord bot for your team and a local MCP server for your AI assistant.
+  With a Discord bot for your team and a local MCP server for your AI assistant. On Windows, or headless on a Linux server.
 </p>
 
 <p align="center">
@@ -23,6 +23,7 @@
   <a href="#download-assets">Download assets</a> ·
   <a href="#discord-bot">Discord bot</a> ·
   <a href="#ai-tools-mcp">AI tools (MCP)</a> ·
+  <a href="#linux-server">Linux server</a> ·
   <a href="#your-data">Your data</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
@@ -142,7 +143,7 @@ It also adds three slash commands to that server:
 2. Invite it with **OAuth2 → URL Generator**, scopes `bot` and `applications.commands`, permissions **Send Messages** and **Embed Links**.
 3. In the app, open **Settings → Discord bot**, paste the token, the channel ID and, if you like, the ID of the role that may run `/check` and `/update` (Developer Mode in Discord, right click, Copy ID), and switch it on. **Send test message** checks the channel.
 
-The token is stored encrypted with Windows DPAPI and never shown in the window. The bot needs no privileged intents and reads no messages; it only gets the commands sent to it.
+The token is stored encrypted with Windows DPAPI (on a [Linux server](#linux-server), with the service key) and never shown in the window. The bot needs no privileged intents and reads no messages; it only gets the commands sent to it.
 
 ## AI tools (MCP)
 
@@ -192,7 +193,7 @@ Ask your AI assistant to look after the server: *"check the server scripts and u
 **Security**
 
 - The server is off until you switch it on, and listens on `127.0.0.1` only: other PCs can not reach it.
-- Every request needs the token from the copied command. It is made on this PC, stored encrypted with Windows DPAPI next to your other secrets, and never shown in the window. **New token** makes another one and the old one stops working.
+- Every request needs the token from the copied command. It is made on this PC, stored encrypted with Windows DPAPI (on a [Linux server](#linux-server), with the service key) next to your other secrets, and never shown in the window. **New token** makes another one and the old one stops working.
 - Requests from a web page are refused (any request with an `Origin` header, and any host name other than `127.0.0.1` or `localhost`), so a site you open can not drive the app.
 - Checks, updates and downloads share their locks with the window: one at a time, and an automatic update waits for them. A tool only picks scripts from the last scan of your server folders.
 - An update replaces script folders on your server. Your AI client asks before it runs a tool, unless you allowed it to run them freely.
@@ -297,6 +298,8 @@ The portal signs you in through the Cfx.re forum. Google and Discord sign-in do 
 
 Your browser's cookies are never read or copied, and your browser stays logged in. A fallback "Log in inside the app" window is in the `...` menu.
 
+On a [Linux server](#linux-server) there is no extension: `login` prints the link from step 1, you open it in your browser and paste back the address with the code from step 3. The server does step 4.
+
 ## Your data
 
 | What | Where |
@@ -308,7 +311,9 @@ Your browser's cookies are never read or copied, and your browser stays logged i
 | Log file | `%APPDATA%/fivem-portal-push/logs/portal-push.log` |
 | Portal session | the app's own browser profile in the same folder |
 
-Nothing is sent anywhere except to `portal-api.cfx.re`, `portal.cfx.re`, `forum.cfx.re`, GitHub (for app updates) and, only when you switch the bot on, `discord.com` and `gateway.discord.gg`. During login the app listens on `127.0.0.1:47821` for a few minutes so the extension can hand over the code; with the MCP server switched on it also listens on `127.0.0.1:47823`. The log contains request paths and status codes, never cookie values or tokens.
+On a [Linux server](#linux-server) the same files are in `~/.config/fivem-portal-push` of the service user (`/var/lib/fivem-portal-check/.config/fivem-portal-push`). There the portal session is `session.enc` and the tokens in `secrets.json` are encrypted with AES-256-GCM and the service key, not DPAPI.
+
+Nothing is sent anywhere except to `portal-api.cfx.re`, `portal.cfx.re`, `forum.cfx.re`, GitHub (for app updates, not on Linux) and, only when you switch the bot on, `discord.com` and `gateway.discord.gg`. During a browser login on Windows the app listens on `127.0.0.1:47821` for a few minutes so the extension can hand over the code; with the MCP server switched on it also listens on `127.0.0.1:47823`. The log contains request paths and status codes, never cookie values or tokens.
 
 ## Development
 
@@ -316,7 +321,7 @@ Nothing is sent anywhere except to `portal-api.cfx.re`, `portal.cfx.re`, `forum.
 npm install
 npm run dev          # start the app with hot reload for the UI
 npm run typecheck
-npm test             # unit tests (vitest): MCP tools, the HTTP guard and the Discord posts
+npm test             # unit tests (vitest): MCP tools, the HTTP guard, the Discord posts and the headless encryption
 npm run build        # compile main, preload and renderer into out/
 npm run dist         # build the installer and portable exe into dist/
 npm run icons        # regenerate icons from build/icon.svg
@@ -327,9 +332,21 @@ npm run gifs         # turn the frames into docs/*.gif (needs ffmpeg, or FFMPEG=
 
 Changes in `src/main` or `src/preload` need a restart of `npm run dev`.
 
+The headless commands run from the build too, with a key file and the demo data folder so your own settings stay untouched:
+
+```bash
+head -c 48 /dev/urandom > /tmp/key && chmod 600 /tmp/key
+npm run build
+PORTAL_CHECK_KEY_FILE=/tmp/key npx electron . help --demo
+PORTAL_CHECK_KEY_FILE=/tmp/key npx electron . serve --demo
+```
+
+On Windows, Electron can not read the terminal, so `login` and `discord-token` only work on Linux. The `linux-headless` CI job installs the `.deb` on Ubuntu without a display and runs the commands and the MCP server.
+
 ```
 src/
-  main/        Electron main process: portal API, login, downloads, server updates, Discord bot
+  main/        Electron main process: portal API, login, downloads, server updates, Discord bot,
+               the headless commands for Linux (cli.ts) and their encryption (headless.ts)
     mcp/       the MCP server: tools, the app backend behind them, the local HTTP endpoint
   preload/     the window.api bridge
   renderer/    React UI (Tailwind v4, Radix, motion)
@@ -349,8 +366,8 @@ Stack: Electron, electron-vite, React 19, TypeScript, Tailwind CSS v4, Radix UI,
 The version number and the release notes come from the commit messages, through [release-please](https://github.com/googleapis/release-please):
 
 1. Write commits as [Conventional Commits](https://www.conventionalcommits.org/). `feat:` raises the minor version, `fix:` and `perf:` the patch version, and `feat!:` the major version. Only these three types appear in the notes.
-2. Every push to `main` runs the type check and the tests, and opens or updates a release pull request with the next version, `CHANGELOG.md` and `package.json`. Nothing is released yet.
-3. Merging that pull request tags the version and publishes the release. The [Release workflow](.github/workflows/release.yml) then type-checks, tests, builds on Windows and attaches the installer, the portable exe and the extension zip.
+2. Every push to `main` runs the type check, the tests and the Linux check, and opens or updates a release pull request with the next version, `CHANGELOG.md` and `package.json`. Nothing is released yet.
+3. Merging that pull request tags the version and publishes the release. The [Release workflow](.github/workflows/release.yml) then type-checks, tests, builds on Windows and Linux and attaches the installer, the portable exe, the extension zip and the `.deb`.
 
 Once per repository (a fork included), allow the workflow to open that pull request: **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**.
 
