@@ -6,8 +6,7 @@ import { homedir } from 'os'
 import { basename, dirname, join, parse, relative, resolve } from 'path'
 import type { GrantChoice, PortalVersion, ServerProgress, ServerScript, ServerState } from '../shared/types'
 import { compareVersions, pickVersion } from '../shared/version'
-import { extractZip, pickPack, safeName } from './archive'
-import { isInside } from './bundle'
+import { extractZip, isInside, pickPack, safeName } from './archive'
 import { compileRules, isExcluded } from './ignore'
 import { readJsonFile, writeJsonFile } from './jsonFile'
 import { log } from './log'
@@ -465,7 +464,7 @@ export async function linkServerScript(grantId: number | null): Promise<void> {
 async function tick(): Promise<void> {
   timer = null
   nextCheck = null
-  // Our own check (the one the page started) ends soon; a push or download may take longer.
+  // Our own check (the one the page started) ends soon; a download may take longer.
   if (serverBusy()) return rearmServers(15_000)
   if (otherBusy()) return rearmServers(2 * 60_000)
   try {

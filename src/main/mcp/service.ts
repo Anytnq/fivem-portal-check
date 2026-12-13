@@ -33,19 +33,19 @@ async function stop(): Promise<void> {
 let queue: Promise<unknown> = Promise.resolve()
 
 /** Starts, restarts or stops the server to match Settings, one change at a time. */
-export function syncMcp(onChange: () => void): Promise<McpState> {
-  const next = queue.then(() => apply(onChange))
+export function syncMcp(): Promise<McpState> {
+  const next = queue.then(apply)
   queue = next.catch(() => undefined)
   return next
 }
 
-async function apply(onChange: () => void): Promise<McpState> {
+async function apply(): Promise<McpState> {
   await stop()
   const { enabled, port } = getConfig().mcp
   state = { running: false, url: mcpUrl(port), error: null }
   if (!enabled) return state
   try {
-    const backend = appBackend(onChange)
+    const backend = appBackend()
     http = await startMcpHttp({ port, token: () => mcpToken(), server: () => createMcpServer(backend, app.getVersion()), log: (l) => log('mcp', l) })
     state = { ...state, running: true }
     log('mcp', `listening on ${state.url}`)

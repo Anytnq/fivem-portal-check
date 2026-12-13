@@ -30,7 +30,7 @@ describe('refuse', () => {
 })
 
 describe('HTTP endpoint', () => {
-  const backend = { listScripts: async () => [{ name: 'tgiann-hud' }] } as unknown as McpBackend
+  const backend = { findAssets: async () => [{ id: 1, name: 'tgiann-hud' }] } as unknown as McpBackend
   let server: Awaited<ReturnType<typeof startMcpHttp>>
   let port = 0
 
@@ -54,7 +54,7 @@ describe('HTTP endpoint', () => {
     const init = await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } })
     expect(init.status).toBe(200)
     expect((await init.json()).result.serverInfo.name).toBe('fivem-portal-push')
-    const call = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_scripts', arguments: {} } })
+    const call = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'find_portal_assets', arguments: { search: 'hud' } } })
     expect(call.status).toBe(200)
     expect((await call.json()).result.content[0].text).toContain('tgiann-hud')
   })

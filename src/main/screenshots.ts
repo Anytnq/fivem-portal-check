@@ -61,28 +61,14 @@ export async function takeScreenshots(win: BrowserWindow): Promise<void> {
   }
 
   await wait(1500)
-  await click('aside button', 'tgiann-phone')
-  await shot('screenshot-main.png')
-
-  let stop = record('push')
-  await wait(800)
-  await click('header button', 'Push')
-  await wait(4500)
+  await click('main button', 'All')
+  await wait(500)
+  await shot('screenshot-servers.png')
+  let stop = record('servers')
+  await wait(600)
+  await click('main button', 'Update all')
+  await wait(3000)
   await stop()
-  await shot('screenshot-push.png')
-
-  await click('button', 'Browse files')
-  await wait(400)
-  for (const name of ['art', 'client', 'ui', 'build']) {
-    await click(`[aria-label="Expand ${name}"]`)
-    await wait(150)
-  }
-  await shot('screenshot-zip.png')
-
-  await click('[role="dialog"] button', 'Done')
-  await wait(400)
-  await scrollTo('Update post')
-  await shot('screenshot-update.png')
 
   await click('[aria-label="Settings"]')
   await shot('screenshot-settings.png')
@@ -107,22 +93,4 @@ export async function takeScreenshots(win: BrowserWindow): Promise<void> {
   await wait(1200)
   await stop()
   await shot('screenshot-downloads.png')
-
-  await click('nav button', 'Escrow')
-  stop = record('encrypt')
-  await wait(600)
-  await click('main section button', 'Encrypt')
-  await wait(3600)
-  await stop()
-  await shot('screenshot-encrypt.png')
-
-  await click('nav button', 'Server')
-  await click('main button', 'All')
-  await wait(500)
-  await shot('screenshot-servers.png')
-  stop = record('servers')
-  await wait(600)
-  await click('main button', 'Update all')
-  await wait(3000)
-  await stop()
 }

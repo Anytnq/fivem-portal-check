@@ -1,4 +1,4 @@
-import { faArrowUpFromBracket, faCircleArrowUp, faDownload, faGear, faLock, faServer } from '@fortawesome/free-solid-svg-icons'
+import { faCircleArrowUp, faDownload, faGear, faServer } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { forwardRef, type ComponentProps } from 'react'
 import type { AppConfig, AppUpdateState } from '../../../shared/types'
@@ -6,16 +6,14 @@ import { cn } from '@/lib'
 import SettingsButton from './SettingsButton'
 import { Tooltip } from './ui/tooltip'
 
-export type Page = 'script' | 'encrypt' | 'downloads' | 'servers'
+export type Page = 'servers' | 'downloads'
 
-const pages: { page: Page; label: string; hint: string; icon: typeof faLock }[] = [
-  { page: 'script', label: 'Push', hint: 'Upload one script as a new portal version', icon: faArrowUpFromBracket },
-  { page: 'encrypt', label: 'Escrow', hint: "Encrypt your server's own scripts with Cfx.re Asset Escrow", icon: faLock },
-  { page: 'downloads', label: 'Download', hint: 'Download many assets from your account at once', icon: faDownload },
-  { page: 'servers', label: 'Server', hint: 'Keep the scripts in your server folders up to date', icon: faServer }
+const pages: { page: Page; label: string; hint: string; icon: typeof faServer }[] = [
+  { page: 'servers', label: 'Server', hint: 'Keep the scripts in your server folders up to date', icon: faServer },
+  { page: 'downloads', label: 'Download', hint: 'Download many assets from your account at once', icon: faDownload }
 ]
 
-const RailButton = forwardRef<HTMLButtonElement, ComponentProps<'button'> & { icon: typeof faLock; label: string; active?: boolean; tone?: 'accent' }>(
+const RailButton = forwardRef<HTMLButtonElement, ComponentProps<'button'> & { icon: typeof faServer; label: string; active?: boolean; tone?: 'accent' }>(
   function RailButton({ icon, label, active, tone, className, ...props }, ref) {
     return (
       <button
