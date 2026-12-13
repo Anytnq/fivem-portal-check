@@ -62,7 +62,7 @@ The bar on the left has two pages: **Server** keeps the scripts in your server f
 
 - **Discord bot.** Posts new versions and finished updates to a channel and takes `/status`, `/check` and `/update` from your team. See [Discord bot](#discord-bot).
 - **AI tools (MCP).** A local MCP server lets Claude Code and other AI tools check and update your server scripts, download assets and look up portal versions. See [AI tools (MCP)](#ai-tools-mcp).
-- **Updates itself.** The installed app finds new releases on GitHub, shows the notes and installs them. The portable exe links to the download page.
+- **Updates itself.** The installed app finds new releases of this repository, shows the notes and installs them. The portable exe links to the download page.
 - **Log in with the browser you already use.** No passwords and no copied cookies. See [Logging in](#logging-in).
 - **Clear errors.** Every step shows its own status, and everything goes to a log file you can open from the app.
 
@@ -74,6 +74,72 @@ The bar on the left has two pages: **Server** keeps the scripts in your server f
 4. Start the app, click **Log in with browser**, then add your server folder on the **Server** page.
 
 The app opens the login page in your **default** browser, so install the extension there. Chromium browsers (Chrome, Edge, Brave, Opera) are supported.
+
+### Coming from FiveM Portal Push
+
+FiveM Portal Check 2.0 is the same app without the Push and Escrow pages, under a new name. An installed FiveM Portal Push does not update to it by itself, since it looks for releases in the old repository, and Windows installs FiveM Portal Check next to it instead of over it:
+
+1. Install FiveM Portal Check from [Releases](../../releases). Your server folders, download folder, MCP token and portal login are taken over, as both apps use the same data folder.
+2. Uninstall FiveM Portal Push in Windows Settings, Apps.
+3. The installed browser extension keeps working; load the new Connector zip when you like to see the new name.
+4. If you added the MCP server to Claude Code before, add it again with **Copy Claude Code command**: it is now called `portal-check`, and the push tools are gone.
+
+## Server updates
+
+<p align="center">
+  <img src="docs/screenshot-servers.png" alt="Server page with outdated scripts and automatic updates on" width="100%">
+</p>
+
+The **Server** page keeps the scripts you bought up to date in your server. Add the folder that holds your resources (for example `server-data/resources`); every folder with an `fxmanifest.lua` under it shows up, `[category]` folders included.
+
+- **Matching.** A script is matched to an asset granted to you: first a link you picked by hand, then the asset the app last installed there, then the asset the Download page unpacked there, then the same name (case, spaces and dashes ignored). Your own assets are in the granted list too. Anything else shows under **Not matched**, where **Link** picks the asset by hand. A script matched only by its name could be another seller's script with the same name, so its first update is always by hand; after that the app knows the asset and updates it automatically.
+- **Versions.** The installed version comes from `fxmanifest.lua`, the portal version is the one the portal website would give you. After the app has installed a version, it remembers which one, so a script whose `fxmanifest.lua` carries another number than the portal does not show as outdated again. A version that can not be compared shows as **Unknown** and can still be updated by hand.
+- **Few portal requests.** A check reads the granted list once, and the versions only of matched assets that changed since the last check, one after another. The Cfx.re firewall blocks apps that ask too much, so nothing else is read.
+- **Updating.** **Update** on a row, or **Update all**, downloads the newest version and puts it in place of the old folder, under the same name and in the same `[category]` folder. Other resources in the same zip replace folders of the same name in that server folder only when those folders are escrowed and already tied to the same asset (linked by hand or installed from it before). A library the seller bundled never replaces the server's own copy; it is listed and left out. Nothing is added to `server.cfg`, and no resource is restarted: the server loads the new files on its next restart or `ensure`.
+- **Open copies are safe.** A folder without the `.fxap` file of Asset Escrow looks like an open source copy, for example your own script under development. It is never updated automatically and asks before a manual update, since the portal gives the encrypted build.
+- **The old folder.** Settings (the gear at the bottom of the left bar), Server updates decides what happens to it. By default it is moved to `<server folder>.portal-push\backups` beside the server folder, where FXServer does not look, and the newest 3 of each script are kept; turned off, it is deleted. Files that match the patterns you add there (`config.lua`, `data/`) are copied from the old folder over the new version. If a running server keeps the folder locked, the old one stays and the row shows an error.
+- **Automatic updates.** With **Update automatically** on, the app checks every 15 minutes to 6 hours while it is open and installs the new versions of escrowed scripts whose asset it already knows. A check waits while a download is going.
+
+## Download assets
+
+<p align="center">
+  <img src="docs/screenshot-downloads.png" alt="Download assets page with granted assets, some of them unpacked" width="100%">
+</p>
+
+The **Download** page in the left bar has two lists: **Granted to me** (assets you bought or were given) and **Created by me** (your own uploads). Pick the folder they go to once, tick the assets and press **Download**.
+
+- Each row shows the version a download fetches, when the asset was last updated and, for granted assets, when you received it. Sort by last updated, date received or name. The portal leaves version numbers out of the granted list, so a granted asset shows its version once it is downloaded.
+- Each asset downloads its newest active version, the same one the portal website gives you: the newest non-beta, or the newest beta when there is nothing else. Assets that are disabled or have no active version can not be ticked.
+- Granted assets that changed since your last download carry an **Updated** tag, and **Select updated** ticks all of them.
+- Downloads run one after another. Each one is saved as `<asset name>-<version>.zip`. A file that is already there is never overwritten: the new zip gets a ` (2)` suffix, as does the second of two assets with the same name in one batch. A cancelled or failed download leaves no half file behind.
+- With **Unzip into folders** on, every zip is unpacked into the download folder under the folder names inside it, and then deleted. Folders with free names go in at once. When a name is already taken, nothing there is touched until the batch ends: one list then shows every taken name, and you pick **Skip** or **Replace** for each, or **Skip all** / **Replace all**. A folder the same asset unpacked before starts on Replace, anything else on Skip, and closing the list skips them all. Replace moves the old folder aside, puts the new one in and then deletes the old one; if the old folder is in use (a running server), it stays and that asset shows an error. An asset whose folders were all skipped is marked as skipped. The app remembers which asset unpacked what in a `.portal-push-unzipped.json` file in that folder. Zips that would unpack to more than 8 GB or 200,000 files are refused.
+
+## Discord bot
+
+The bot posts to one channel of your Discord server while the app is open:
+
+- **Updates available:** after a check, the scripts that became outdated since the last post.
+- **Updated:** after every update run, from the app, the automatic run, an AI tool or Discord, each script with its old and new version, or the error.
+
+<p align="center">
+  <img src="docs/screenshot-settings.png" alt="Settings, Discord bot: switch, bot token, channel ID, role ID and Send test message" width="80%">
+</p>
+
+It also adds three slash commands to that server:
+
+| Command | Who | What it does |
+| --- | --- | --- |
+| `/status` | everyone | The outdated scripts and when the last check ran. |
+| `/check` | Manage Server, or the role set in Settings | Checks the portal now and answers with the result. |
+| `/update [script]` | Manage Server, or the role set in Settings | Updates the script (with autocomplete), or every outdated one. Open copies are never updated from Discord. |
+
+**Set it up**
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), make an application, open **Bot** and copy its token.
+2. Invite it with **OAuth2 → URL Generator**, scopes `bot` and `applications.commands`, permissions **Send Messages** and **Embed Links**.
+3. In the app, open **Settings → Discord bot**, paste the token, the channel ID and, if you like, the ID of the role that may run `/check` and `/update` (Developer Mode in Discord, right click, Copy ID), and switch it on. **Send test message** checks the channel.
+
+The token is stored encrypted with Windows DPAPI and never shown in the window. The bot needs no privileged intents and reads no messages; it only gets the commands sent to it.
 
 ## AI tools (MCP)
 
@@ -128,29 +194,6 @@ Ask your AI assistant to look after the server: *"check the server scripts and u
 - Checks, updates and downloads share their locks with the window: one at a time, and an automatic update waits for them. A tool only picks scripts from the last scan of your server folders.
 - An update replaces script folders on your server. Your AI client asks before it runs a tool, unless you allowed it to run them freely.
 
-## Discord bot
-
-The bot posts to one channel of your Discord server while the app is open:
-
-- **Updates available:** after a check, the scripts that became outdated since the last post.
-- **Updated:** after every update run, from the app, the automatic run, an AI tool or Discord, each script with its old and new version, or the error.
-
-It also adds three slash commands to that server:
-
-| Command | Who | What it does |
-| --- | --- | --- |
-| `/status` | everyone | The outdated scripts and when the last check ran. |
-| `/check` | Manage Server, or the role set in Settings | Checks the portal now and answers with the result. |
-| `/update [script]` | Manage Server, or the role set in Settings | Updates the script (with autocomplete), or every outdated one. Open copies are never updated from Discord. |
-
-**Set it up**
-
-1. In the [Discord Developer Portal](https://discord.com/developers/applications), make an application, open **Bot** and copy its token.
-2. Invite it with **OAuth2 → URL Generator**, scopes `bot` and `applications.commands`, permissions **Send Messages** and **Embed Links**.
-3. In the app, open **Settings → Discord bot**, paste the token, the channel ID and, if you like, the ID of the role that may run `/check` and `/update` (Developer Mode in Discord, right click, Copy ID), and switch it on. **Send test message** checks the channel.
-
-The token is stored encrypted with Windows DPAPI and never shown in the window. The bot needs no privileged intents and reads no messages; it only gets the commands sent to it.
-
 ## Logging in
 
 <p align="center">
@@ -165,36 +208,6 @@ The portal signs you in through the Cfx.re forum. Google and Discord sign-in do 
 4. The app finishes the login itself and keeps its own portal session.
 
 Your browser's cookies are never read or copied, and your browser stays logged in. A fallback "Log in inside the app" window is in the `...` menu.
-
-## Server updates
-
-<p align="center">
-  <img src="docs/screenshot-servers.png" alt="Server page with outdated scripts and automatic updates on" width="100%">
-</p>
-
-The **Server** page keeps the scripts you bought up to date in your server. Add the folder that holds your resources (for example `server-data/resources`); every folder with an `fxmanifest.lua` under it shows up, `[category]` folders included.
-
-- **Matching.** A script is matched to an asset granted to you: first a link you picked by hand, then the asset the app last installed there, then the asset the Download page unpacked there, then the same name (case, spaces and dashes ignored). Your own assets are in the granted list too. Anything else shows under **Not matched**, where **Link** picks the asset by hand. A script matched only by its name could be another seller's script with the same name, so its first update is always by hand; after that the app knows the asset and updates it automatically.
-- **Versions.** The installed version comes from `fxmanifest.lua`, the portal version is the one the portal website would give you. After the app has installed a version, it remembers which one, so a script whose `fxmanifest.lua` carries another number than the portal does not show as outdated again. A version that can not be compared shows as **Unknown** and can still be updated by hand.
-- **Few portal requests.** A check reads the granted list once, and the versions only of matched assets that changed since the last check, one after another. The Cfx.re firewall blocks apps that ask too much, so nothing else is read.
-- **Updating.** **Update** on a row, or **Update all**, downloads the newest version and puts it in place of the old folder, under the same name and in the same `[category]` folder. Other resources in the same zip replace folders of the same name in that server folder only when those folders are escrowed and already tied to the same asset (linked by hand or installed from it before). A library the seller bundled never replaces the server's own copy; it is listed and left out. Nothing is added to `server.cfg`, and no resource is restarted: the server loads the new files on its next restart or `ensure`.
-- **Open copies are safe.** A folder without the `.fxap` file of Asset Escrow looks like an open source copy, for example your own script under development. It is never updated automatically and asks before a manual update, since the portal gives the encrypted build.
-- **The old folder.** Settings (the gear at the bottom of the left bar), Server updates decides what happens to it. By default it is moved to `<server folder>.portal-push\backups` beside the server folder, where FXServer does not look, and the newest 3 of each script are kept; turned off, it is deleted. Files that match the patterns you add there (`config.lua`, `data/`) are copied from the old folder over the new version. If a running server keeps the folder locked, the old one stays and the row shows an error.
-- **Automatic updates.** With **Update automatically** on, the app checks every 15 minutes to 6 hours while it is open and installs the new versions of escrowed scripts whose asset it already knows. A check waits while a download is going.
-
-## Download assets
-
-<p align="center">
-  <img src="docs/screenshot-downloads.png" alt="Download assets page with granted assets, some of them unpacked" width="100%">
-</p>
-
-The **Download** page in the left bar has two lists: **Granted to me** (assets you bought or were given) and **Created by me** (your own uploads). Pick the folder they go to once, tick the assets and press **Download**.
-
-- Each row shows the version a download fetches, when the asset was last updated and, for granted assets, when you received it. Sort by last updated, date received or name. The portal leaves version numbers out of the granted list, so a granted asset shows its version once it is downloaded.
-- Each asset downloads its newest active version, the same one the portal website gives you: the newest non-beta, or the newest beta when there is nothing else. Assets that are disabled or have no active version can not be ticked.
-- Granted assets that changed since your last download carry an **Updated** tag, and **Select updated** ticks all of them.
-- Downloads run one after another. Each one is saved as `<asset name>-<version>.zip`. A file that is already there is never overwritten: the new zip gets a ` (2)` suffix, as does the second of two assets with the same name in one batch. A cancelled or failed download leaves no half file behind.
-- With **Unzip into folders** on, every zip is unpacked into the download folder under the folder names inside it, and then deleted. Folders with free names go in at once. When a name is already taken, nothing there is touched until the batch ends: one list then shows every taken name, and you pick **Skip** or **Replace** for each, or **Skip all** / **Replace all**. A folder the same asset unpacked before starts on Replace, anything else on Skip, and closing the list skips them all. Replace moves the old folder aside, puts the new one in and then deletes the old one; if the old folder is in use (a running server), it stays and that asset shows an error. An asset whose folders were all skipped is marked as skipped. The app remembers which asset unpacked what in a `.portal-push-unzipped.json` file in that folder. Zips that would unpack to more than 8 GB or 200,000 files are refused.
 
 ## Your data
 
@@ -251,7 +264,9 @@ The version number and the release notes come from the commit messages, through 
 2. Every push to `main` runs the type check and the tests, and opens or updates a release pull request with the next version, `CHANGELOG.md` and `package.json`. Nothing is released yet.
 3. Merging that pull request tags the version and publishes the release. The [Release workflow](.github/workflows/release.yml) then type-checks, tests, builds on Windows and attaches the installer, the portable exe and the extension zip.
 
-To force a version, add a `Release-As: 1.4.0` line at the end of a commit message. A beta is still made by hand: publish a release with a tag like `v1.3.0-beta.1`. To rebuild an existing release, run the workflow by hand from the Actions tab and enter its tag.
+Once per repository (a fork included), allow the workflow to open that pull request: **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**.
+
+To force a version, add a `Release-As: 2.1.0` line at the end of a commit message. A beta is still made by hand: publish a release with a tag like `v2.1.0-beta.1`. To rebuild an existing release, run the workflow by hand from the Actions tab and enter its tag.
 
 ## License
 
@@ -260,5 +275,5 @@ To force a version, add a `Release-As: 1.4.0` line at the end of a commit messag
 ## Credits
 
 - The portal endpoints were first mapped by [Tynopia/cfx-portal-upload](https://github.com/Tynopia/cfx-portal-upload) (MIT).
-- Started as a fork of [TGIANN/fivem-portal-push](https://github.com/TGIANN/fivem-portal-push); the data folder still carries that name, so an existing install keeps its settings.
+- Started as a fork of [TGIANN/fivem-portal-push](https://github.com/TGIANN/fivem-portal-push) by TGIANN, the licensor in [LICENSE](LICENSE). Versions up to 1.11.0 in the [changelog](CHANGELOG.md) are from that repository; the data folder and the `.portal-push` backup folders still carry its name, so an existing install keeps its settings.
 - Built with [Claude Code](https://claude.com/claude-code).
