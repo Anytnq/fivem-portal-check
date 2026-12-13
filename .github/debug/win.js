@@ -3,7 +3,7 @@ const mode = process.argv.find((a) => a.startsWith('mode='))
 if (mode && mode.includes('nogpu')) app.disableHardwareAcceleration()
 app.whenReady().then(async () => {
   console.log('ready', mode)
-  const w = new BrowserWindow({ show: false })
+  const w = new BrowserWindow({ show: false, webPreferences: { offscreen: mode.includes('off') } })
   console.log('window made')
   await w.loadURL('data:text/html,<p>hi</p>')
   console.log('loaded', await w.webContents.executeJavaScript('document.body.innerText'))
