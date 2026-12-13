@@ -86,6 +86,6 @@ jobs:
           PORTAL_CHECK_KEY_FILE: ${{ runner.temp }}/key
         run: |
           unset DISPLAY WAYLAND_DISPLAY
-          echo 'https://example.com/' | timeout 90 fivem-portal-check login --demo 2>&1 | sed -E 's/(sso|sig)=[^& ]+/\1=…/g' | tee login.log
+          echo 'https://example.com/' | timeout 90 fivem-portal-check login --demo 2>&1 | sed -E 's/(sso|sig)=[^& ]+/\1=…/g' | tee login.log; echo "exit ${PIPESTATUS[1]}"
           grep -q 'forum.cfx.re/session/sso_provider' login.log
           grep -q 'not the portal.cfx.re/authenticate address' login.log
