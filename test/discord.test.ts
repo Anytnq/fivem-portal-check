@@ -5,14 +5,14 @@ vi.mock('electron', () => ({ app: { getPath: () => tmpdir(), getVersion: () => '
 
 const { eventEmbed } = await import('../src/main/discord')
 
-const row = (name: string, escrowed = true) => ({ path: `C:/s/${name}`, name, server: 'C:/s', folder: '', version: '1.0.0', escrowed, grantId: 1, assetName: name, author: null, matchedBy: 'installed' as const, portalVersion: '1.1.0', status: 'outdated' as const, note: null })
+const row = (name: string, status: 'outdated' | 'downloaded' = 'outdated') => ({ path: `C:/s/${name}`, name, server: 'C:/s', folder: '', version: '1.0.0', escrowed: true, grantId: 1, assetName: name, author: null, matchedBy: 'installed' as const, portalVersion: '1.1.0', status, note: null, downloadedTo: null })
 
 describe('Discord posts', () => {
   it('lists outdated scripts in code spans, so a name can not ping or format', () => {
-    const e = eventEmbed({ kind: 'outdated', scripts: [row('a`@everyone'), row('open', false)] })
+    const e = eventEmbed({ kind: 'outdated', scripts: [row('a`@everyone'), row('done', 'downloaded')] })
     expect(e.title).toBe('2 updates available')
     expect(e.description).toContain("`a'@everyone` 1.0.0 → **1.1.0**")
-    expect(e.description).toContain('open copy')
+    expect(e.description).toContain('`done` 1.0.0 → **1.1.0** · downloaded, install it')
   })
 
   it('cuts long lists and counts the rest', () => {
@@ -21,10 +21,11 @@ describe('Discord posts', () => {
     expect(e.description).toContain('…and 5 more')
   })
 
-  it('reports failures red with who started the update', () => {
-    const e = eventEmbed({ kind: 'updated', source: 'auto', results: [{ path: 'a', name: 'a', ok: true, message: '1.0.0 → 1.1.0' }, { path: 'b', name: 'b', ok: false, message: 'in use' }] })
-    expect(e.title).toBe('1 updated, 1 failed')
+  it('reports failures red with who started the download, and that nothing was installed', () => {
+    const e = eventEmbed({ kind: 'updated', source: 'auto', results: [{ path: 'a', name: 'a', ok: true, message: '1.0.0 → 1.1.0' }, { path: 'b', name: 'b', ok: false, message: 'no download' }] })
+    expect(e.title).toBe('1 downloaded, 1 failed')
     expect(e.color).toBe(0xff4245)
     expect(e.footer?.text).toContain('automatically')
+    expect(e.footer?.text).toContain('Nothing on the server was changed')
   })
 })

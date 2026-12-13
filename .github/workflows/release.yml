@@ -96,9 +96,6 @@ jobs:
         run: |
           gh release upload "$TAG" \
             dist/FiveM-Portal-Check-Setup-*.exe \
-            dist/FiveM-Portal-Check-Setup-*.exe.blockmap \
             dist/FiveM-Portal-Check-*-portable.exe \
             dist/FiveM-Portal-Check-Connector-*.zip \
             --clobber
-          # Last, so the app never sees an update whose installer is not there yet.
-          gh release upload "$TAG" dist/latest.yml --clobber

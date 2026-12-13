@@ -7,7 +7,7 @@ export function appBackend(): McpBackend {
   return {
     serverStatus,
     checkServers: startServerCheck,
-    updateServers: (targets, openCopies) => startServerUpdate(targets, openCopies, 'mcp'),
+    updateServers: (targets) => startServerUpdate(targets, 'mcp'),
     cancelServerUpdate,
     linkServerScript: linkServer,
     listDownloadable: downloadableAssets,

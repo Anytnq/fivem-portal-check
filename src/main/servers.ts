@@ -1,13 +1,12 @@
 import { randomUUID } from 'crypto'
 import { app } from 'electron'
 import { existsSync, realpathSync } from 'fs'
-import { copyFile, mkdir, readFile, readdir, rename, rm } from 'fs/promises'
+import { mkdir, readFile, rename, rm } from 'fs/promises'
 import { homedir } from 'os'
 import { basename, dirname, join, parse, relative, resolve } from 'path'
 import type { GrantChoice, PortalVersion, ServerEvent, ServerProgress, ServerScript, ServerState, ServerUpdateResult, ServerUpdateSource } from '../shared/types'
 import { compareVersions, pickVersion } from '../shared/version'
 import { extractZip, isInside, pickPack, safeName } from './archive'
-import { compileRules, isExcluded } from './ignore'
 import { readJsonFile, writeJsonFile } from './jsonFile'
 import { log } from './log'
 import { readManifestVersion } from './manifest'
@@ -31,11 +30,24 @@ interface Installed {
   at: string
 }
 
+/** A new version the app downloaded for a script; the team installs it on the server by hand. */
+interface Downloaded {
+  grantId: number
+  versionId: number
+  version: string
+  folder: string
+  /** fxmanifest of this script in the download, and of the server copy when it was downloaded: once the server shows the first and not the second, it was installed. */
+  manifest: string | null
+  before: string | null
+}
+
 interface Saved {
   grants: Grant[]
   /** A grant's versions, read again only when the grant's updated_at changes. */
   versions: Record<string, { updatedAt: string | null; versions: PortalVersion[] }>
+  /** Installs by older versions of the app, and downloads seen installed since. */
   installed: Record<string, Installed>
+  downloaded: Record<string, Downloaded>
   checkedAt: string | null
 }
 
@@ -49,7 +61,7 @@ interface Local {
 }
 
 const stateFile = join(app.getPath('userData'), 'server-updates.json')
-const saved: Saved = { grants: [], versions: {}, installed: {}, checkedAt: null, ...readJsonFile<Partial<Saved>>(stateFile) }
+const saved: Saved = { grants: [], versions: {}, installed: {}, downloaded: {}, checkedAt: null, ...readJsonFile<Partial<Saved>>(stateFile) }
 const save = (): void => writeJsonFile(stateFile, saved)
 
 let local: Local[] | null = null
@@ -71,7 +83,7 @@ let lastResults: { source: ServerUpdateSource; at: string; results: ServerUpdate
 /** path@version pairs already announced as outdated, so a check posts only what is new. */
 // ponytail: in memory, so a restart announces the open updates once more; persist it if that gets noisy.
 const announced = new Set<string>()
-/** Script path to the version id whose install failed. Automatic runs skip that pair, so a broken zip or a locked folder is not downloaded again every interval. */
+/** Script path to the version id whose download failed. Automatic runs skip that pair, so a broken zip is not downloaded again every interval. */
 const failedInstalls = new Map<string, number>()
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
@@ -89,11 +101,8 @@ export function onServerEvent(cb: (e: ServerEvent) => void): void {
   emitEvent = cb
 }
 
-/**
- * Rows of the last scan for an update started outside the window: by folder name or path, or every outdated
- * one the automatic run would take. Open copies (no .fxap) only when asked, since the portal gives the encrypted build.
- */
-export function pickServerRows(targets: string[] | 'outdated', openCopies: boolean): { paths: string[]; skipped: { name: string; reason: string }[] } {
+/** Rows of the last scan for a download started outside the window: by folder name or path, or every outdated one. */
+export function pickServerRows(targets: string[] | 'outdated'): { paths: string[]; skipped: { name: string; reason: string }[] } {
   const rows = scripts ?? []
   const skipped: { name: string; reason: string }[] = []
   const picked: ServerScript[] = []
@@ -107,7 +116,6 @@ export function pickServerRows(targets: string[] | 'outdated', openCopies: boole
   const paths: string[] = []
   for (const s of picked) {
     if (s.grantId === null) skipped.push({ name: s.name, reason: 'not linked to a granted asset' })
-    else if (!s.escrowed && !openCopies) skipped.push({ name: s.name, reason: 'open copy (no .fxap), only updated when asked for' })
     else paths.push(s.path)
   }
   return { paths, skipped }
@@ -132,12 +140,11 @@ function real(path: string): string {
   try {
     return realpathSync.native(path)
   } catch {
-    return resolve(path)
+    // A folder that does not exist yet: resolve the part that does, so it compares with resolved folders.
+    const abs = resolve(path)
+    return dirname(abs) === abs ? abs : join(real(dirname(abs)), basename(abs))
   }
 }
-
-/** Old folders and downloads go beside the server folder, where FXServer never looks for resources, on the same drive so a move is a rename. */
-export const workDir = (server: string): string => `${server}.portal-push`
 
 export function serverDirProblem(dir: string, existing: string[]): string | null {
   const d = real(dir)
@@ -152,6 +159,15 @@ export function serverDirProblem(dir: string, existing: string[]): string | null
 }
 
 export { real as realServerDir }
+
+/** The download folder must lie outside every server folder, so nothing the app writes lands in the server. */
+export function downloadDirProblem(download: string | null, dirs: string[]): string | null {
+  if (!download) return null
+  const d = real(download)
+  // Both sides resolved: a hand-edited config or a short Windows path (RUNNER~1) must not slip past.
+  const server = dirs.map(real).find((s) => isInside(s, d) || isInside(d, s))
+  return server ? `The download folder ${d} and the server folder ${server} overlap. Pick a download folder outside your server folders.` : null
+}
 
 async function scanLocal(dirs: string[]): Promise<Local[]> {
   const out: Local[] = []
@@ -201,7 +217,7 @@ async function build(list: Local[]): Promise<ServerScript[]> {
 
   return list.map((l): ServerScript => {
     // Before the granted list was ever read, nothing can be matched or called missing yet.
-    if (!saved.grants.length && !saved.checkedAt) return { ...l, grantId: null, assetName: null, author: null, matchedBy: null, portalVersion: null, status: 'unknown', note: 'Not checked yet.' }
+    if (!saved.grants.length && !saved.checkedAt) return { ...l, grantId: null, assetName: null, author: null, matchedBy: null, portalVersion: null, status: 'unknown', note: 'Not checked yet.', downloadedTo: null }
     let grant: Grant | undefined
     let note: string | null = null
     const [matchedBy, known]: [ServerScript['matchedBy'], number | undefined] =
@@ -220,7 +236,7 @@ async function build(list: Local[]): Promise<ServerScript[]> {
       if (same.length === 1) grant = same[0]
       else if (same.length > 1) note = `${same.length} granted assets have this name. Link the right one.`
     }
-    const row: ServerScript = { ...l, grantId: grant?.id ?? null, assetName: grant?.name ?? null, author: grant?.author ?? null, matchedBy: grant ? matchedBy : null, portalVersion: null, status: 'unmatched', note }
+    const row: ServerScript = { ...l, grantId: grant?.id ?? null, assetName: grant?.name ?? null, author: grant?.author ?? null, matchedBy: grant ? matchedBy : null, portalVersion: null, status: 'unmatched', note, downloadedTo: null }
     if (!grant) return row
     if (grant.disabled) return { ...row, status: 'unknown', note: 'Disabled on the portal.' }
     const cached = saved.versions[grant.id]
@@ -229,6 +245,13 @@ async function build(list: Local[]): Promise<ServerScript[]> {
     if (!latest) return { ...row, status: 'unknown', note: 'No active version on the portal.' }
     row.portalVersion = latest.version
 
+    const dl = saved.downloaded[l.path]
+    // The team installed the download: from now on the version is known even if fxmanifest does not compare.
+    // ponytail: build() writes this record; it is saved with the next check or download.
+    if (dl && dl.grantId === grant.id && dl.manifest !== null && dl.manifest === l.version && dl.before !== l.version) {
+      saved.installed[l.path] = { grantId: dl.grantId, versionId: dl.versionId, version: dl.version, manifest: l.version, at: new Date().toISOString() }
+      delete saved.downloaded[l.path]
+    }
     const rec = saved.installed[l.path]
     if (rec && rec.grantId === grant.id && rec.manifest === l.version) row.status = rec.versionId === latest.id ? 'latest' : 'outdated'
     else if (comparable(l.version) && comparable(latest.version)) row.status = compareVersions(bare(l.version), bare(latest.version)) >= 0 ? 'latest' : 'outdated'
@@ -236,11 +259,14 @@ async function build(list: Local[]): Promise<ServerScript[]> {
       return {
         ...row,
         status: 'unknown',
-        note: `${l.version ? `${l.version} and ${latest.version} can not be compared` : 'fxmanifest.lua has no version'}. Update it once by hand and the app tracks it from then on.`
+        note: `${l.version ? `${l.version} and ${latest.version} can not be compared` : 'fxmanifest.lua has no version'}. Download it once and install it; the app tracks it from then on.`
       }
 
-    if (row.status === 'outdated' && !l.escrowed) row.note = 'No .fxap file, so this looks like an open copy. It is only updated by hand.'
-    else if (row.status === 'outdated' && matchedBy === 'name') row.note = 'Matched by name only, so the first update is by hand. Updates after that are automatic.'
+    if (row.status === 'outdated' && dl?.grantId === grant.id && dl.versionId === latest.id) {
+      row.status = 'downloaded'
+      row.downloadedTo = dl.folder
+      row.note = `Downloaded to ${dl.folder}. Install it on the server; the next check sees it.`
+    }
     return row
   })
 }
@@ -326,62 +352,16 @@ export async function checkServers(): Promise<void> {
   }
 }
 
-/** Copies the files of the old folder that match the keep patterns over the new version. */
-async function carryOver(oldDir: string, newDir: string, patterns: string[]): Promise<number> {
-  const match = compileRules(patterns.map((pattern) => ({ pattern, source: 'local' as const })))
-  let copied = 0
-  for (const entry of await readdir(oldDir, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue
-    const abs = join(entry.parentPath, entry.name)
-    const rel = relative(oldDir, abs).split('\\').join('/')
-    if (!isExcluded(match, rel)) continue
-    await mkdir(dirname(join(newDir, rel)), { recursive: true })
-    await copyFile(abs, join(newDir, rel))
-    copied++
-  }
-  return copied
-}
-
-const backupsKept = 3
-
-/** Backups are named <script>__<version>__<time>; only the newest few of each script stay. */
-async function pruneBackups(dir: string, name: string): Promise<void> {
-  const mine = (await readdir(dir).catch(() => [] as string[])).filter((n) => n.split('__').slice(0, -2).join('__') === name).sort()
-  for (const old of mine.slice(0, -backupsKept)) await rm(join(dir, old), { recursive: true, force: true }).catch(() => undefined)
-}
-
-/** Puts a new version in place of a script folder. The old one is moved aside first, so a failure puts it back. */
-async function swapIn(from: string, to: Local): Promise<string> {
-  const { backup, keep } = getConfig().servers
-  const kept = keep.length ? await carryOver(to.path, from, keep) : 0
-  const work = workDir(to.server)
-  const backups = join(work, 'backups')
-  // Milliseconds too, so two updates of one script in the same second do not pick the same backup name.
-  const stamp = new Date().toISOString().slice(0, 23).replace(/[:.]/g, '-')
-  const aside = backup ? join(backups, `${safeName(to.name)}__${safeName(to.version ?? 'unknown')}__${stamp}`) : join(work, 'tmp', `old-${randomUUID()}`)
-  await mkdir(dirname(aside), { recursive: true })
-  try {
-    await rename(to.path, aside)
-  } catch (e) {
-    throw new Error(`${to.name} is in use, so it was kept. Stop the resource or the server and update again. (${errorText(e)})`)
-  }
-  try {
-    await rename(from, to.path)
-  } catch (e) {
-    if (!(await rename(aside, to.path).then(() => true, () => false))) throw new Error(`Could not put in the new ${to.name} or put the old one back (${errorText(e)}). The old folder is in ${aside}.`)
-    throw e
-  }
-  if (backup) await pruneBackups(backups, safeName(to.name))
-  else await rm(aside, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined)
-  return kept ? `, kept ${kept} of your files` : ''
-}
-
 /**
- * Downloads the newest version of a script's asset and puts it in place of the script. Other resources
- * in the same zip replace folders of the same name in that server folder, unless another asset owns them.
- * Returns the script paths it replaced.
+ * Downloads the newest version of a script's asset, unpacked, to <download folder>/server-updates/<asset>/<version>.
+ * The server folder is only read: the team installs the new version by hand. Other scripts of the same asset get the
+ * same download. Returns the script paths it covers.
  */
-async function install(row: ServerScript): Promise<string[]> {
+async function fetchUpdate(row: ServerScript): Promise<string[]> {
+  const root = getConfig().downloadDir
+  if (!root) throw new Error('Set a download folder first (Download page, or downloadDir in config.json).')
+  const overlap = downloadDirProblem(root, getConfig().servers.dirs)
+  if (overlap) throw new Error(overlap)
   const grant = saved.grants.find((g) => g.id === row.grantId)
   if (!grant) throw new Error('Not linked to a granted asset.')
   const version = pickVersion((await grantVersions(grant)).versions)
@@ -389,7 +369,8 @@ async function install(row: ServerScript): Promise<string[]> {
   const pack = pickPack(version.packs)
   if (!pack) throw new Error('This version has no download.')
 
-  const tmp = join(workDir(row.server), 'tmp')
+  const target = join(root, 'server-updates', safeName(grant.name), safeName(version.version))
+  const tmp = join(root, 'server-updates', '.tmp')
   await mkdir(tmp, { recursive: true })
   const id = randomUUID()
   const zip = join(tmp, `${id}.zip`)
@@ -398,43 +379,32 @@ async function install(row: ServerScript): Promise<string[]> {
     emitProgress({ path: row.path, status: 'running', message: `Downloading ${version.version}`, progress: 0 })
     const url = await packDownloadUrl('asset-grants', grant.id, version.id, pack.id)
     await fetchToFile(url, zip, (received, total) => emitProgress({ path: row.path, status: 'running', message: `Downloading ${version.version}`, progress: total ? received / total : undefined }), () => cancelled)
+    if (cancelled) throw new Error('Cancelled.')
     emitProgress({ path: row.path, status: 'running', message: 'Unpacking' })
     await extractZip(zip, out)
+    // The same version again replaces its own folder only.
+    await rm(target, { recursive: true, force: true })
+    await mkdir(dirname(target), { recursive: true })
+    await rename(out, target)
+
     const found: string[] = []
-    await findResources(out, 0, found)
-    const main = found.find((f) => basename(f).toLowerCase() === row.name.toLowerCase())
-    if (!main) throw new Error(found.length ? `The portal zip holds ${found.map((f) => basename(f)).join(', ')}, not ${row.name}. Link the script to the right asset.` : 'The portal zip holds no resource.')
-    if (cancelled) throw new Error('Cancelled.')
-
-    const targets: { from: string; to: ServerScript }[] = [{ from: main, to: row }]
-    const left: string[] = []
-    for (const from of found) {
-      if (from === main) continue
-      const same = (scripts ?? []).filter((s) => s.server === row.server && s.name.toLowerCase() === basename(from).toLowerCase())
-      // Only a folder already tied to this asset, and only an escrowed one: a library the seller bundled must not replace the server's own copy.
-      if (same.length === 1 && same[0].grantId === grant.id && same[0].matchedBy !== 'name' && same[0].escrowed) targets.push({ from, to: same[0] })
-      else left.push(basename(from))
+    await findResources(target, 0, found)
+    const covered = (scripts ?? []).filter((s) => s.path === row.path || (s.grantId === grant.id && s.status === 'outdated'))
+    for (const s of covered) {
+      const copy = found.find((f) => basename(f).toLowerCase() === s.name.toLowerCase())
+      saved.downloaded[s.path] = { grantId: grant.id, versionId: version.id, version: version.version, folder: target, manifest: copy ? await readManifestVersion(copy).catch(() => null) : null, before: s.version }
+      emitProgress({ path: s.path, status: 'done', message: `Downloaded ${version.version} to ${target}` })
     }
-
-    const placed: string[] = []
-    for (const { from, to } of targets) {
-      emitProgress({ path: to.path, status: 'running', message: 'Installing' })
-      const kept = await swapIn(from, to)
-      saved.installed[to.path] = { grantId: grant.id, versionId: version.id, version: version.version, manifest: await readManifestVersion(to.path).catch(() => null), at: new Date().toISOString() }
-      save()
-      const extra = to === row ? (left.length ? `. Also in the zip, not installed: ${left.join(', ')}` : '') : ` with ${row.name}`
-      emitProgress({ path: to.path, status: 'done', message: `Updated to ${version.version}${kept}${extra}` })
-      placed.push(to.path)
-    }
-    log('servers', `${row.name} -> ${version.version} (${placed.length} folders)${left.length ? `, left out ${left.join(', ')}` : ''}`)
-    return placed
+    save()
+    log('servers', `${grant.name} ${version.version} downloaded to ${target} for ${covered.map((s) => s.name).join(', ')}`)
+    return covered.map((s) => s.path)
   } finally {
     await rm(zip, { force: true })
     await rm(out, { recursive: true, force: true })
   }
 }
 
-/** Updates scripts one after another. A firewall refusal or a lost session stops the rest. */
+/** Downloads the new versions of scripts one after another. A firewall refusal or a lost session stops the rest. */
 export async function updateServers(paths: string[], source: ServerUpdateSource = 'app'): Promise<{ done: number; failed: number; results: ServerUpdateResult[] }> {
   if (checking || updating) throw new Error('Server scripts are already being checked or updated.')
   updating = true
@@ -447,8 +417,9 @@ export async function updateServers(paths: string[], source: ServerUpdateSource 
   const results: ServerUpdateResult[] = []
   try {
     // Leftovers of a run that crashed or was stopped.
-    for (const server of new Set((scripts ?? []).filter((s) => paths.includes(s.path)).map((s) => s.server))) await rm(join(workDir(server), 'tmp'), { recursive: true, force: true }).catch(() => undefined)
-    // The script named like its asset goes first, so the libraries in its zip come along without a download of their own.
+    const root = getConfig().downloadDir
+    if (root) await rm(join(root, 'server-updates', '.tmp'), { recursive: true, force: true }).catch(() => undefined)
+    // The script named like its asset goes first; the other scripts of that asset share its download.
     const named = (p: string): number => {
       const s = scripts?.find((r) => r.path === p)
       return s?.assetName && normalize(s.assetName) === normalize(s.name) ? 0 : 1
@@ -457,24 +428,25 @@ export async function updateServers(paths: string[], source: ServerUpdateSource 
     for (const [i, path] of order.entries()) {
       if (cancelled) break
       if (handled.has(path)) continue
-      step = `Updating ${i + 1} of ${order.length}`
+      step = `Downloading ${i + 1} of ${order.length}`
       publish()
       const row = scripts?.find((s) => s.path === path)
       if (!row?.grantId) continue
       const latest = pickVersion(saved.versions[row.grantId]?.versions)
       try {
-        for (const p of await install(row)) handled.add(p)
+        for (const p of await fetchUpdate(row)) handled.add(p)
         failedInstalls.delete(path)
         done++
-        results.push({ path, name: row.name, ok: true, message: `${row.version ?? '?'} → ${saved.installed[path]?.version ?? latest?.version ?? '?'}` })
+        const dl = saved.downloaded[path]
+        results.push({ path, name: row.name, ok: true, message: `${row.version ?? '?'} → ${dl?.version ?? latest?.version ?? '?'}, in ${dl?.folder ?? '?'}` })
       } catch (e) {
         results.push({ path, name: row.name, ok: false, message: errorText(e) })
         if (latest && !cancelled) failedInstalls.set(path, latest.id)
         failed++
         emitProgress({ path, status: 'error', message: errorText(e) })
-        log('servers', `${row.name} update failed: ${errorText(e)}`)
+        log('servers', `${row.name} download failed: ${errorText(e)}`)
         if (e instanceof AuthError || errorText(e) === edgeBlockedMessage) {
-          lastError = e instanceof AuthError ? 'Log in to update.' : edgeBlockedMessage
+          lastError = e instanceof AuthError ? 'Log in to download.' : edgeBlockedMessage
           break
         }
       }
@@ -517,12 +489,10 @@ async function tick(): Promise<void> {
   try {
     // A check that just finished is fresh enough; another list read would only add requests.
     if (!saved.checkedAt || Date.now() - Date.parse(saved.checkedAt) > 60_000) await checkServers()
-    const due = (scripts ?? []).filter(
-      // A name match alone could be another seller's script of the same name, so it waits for a first update by hand.
-      (s) => s.status === 'outdated' && s.escrowed && s.grantId !== null && s.matchedBy !== 'name' && failedInstalls.get(s.path) !== pickVersion(saved.versions[s.grantId]?.versions)?.id
-    )
+    // Only downloads: nothing on the server changes, so every outdated matched script is safe to fetch.
+    const due = (scripts ?? []).filter((s) => s.status === 'outdated' && s.grantId !== null && failedInstalls.get(s.path) !== pickVersion(saved.versions[s.grantId]?.versions)?.id)
     if (due.length) {
-      log('servers', `automatic update of ${due.map((s) => s.name).join(', ')}`)
+      log('servers', `automatic download of ${due.map((s) => s.name).join(', ')}`)
       await updateServers(due.map((s) => s.path), 'auto')
     }
   } catch (e) {

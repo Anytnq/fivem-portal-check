@@ -1,7 +1,7 @@
-import { faCircleArrowUp, faDownload, faGear, faServer } from '@fortawesome/free-solid-svg-icons'
+import { faDownload, faGear, faServer } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { forwardRef, type ComponentProps } from 'react'
-import type { AppConfig, AppUpdateState } from '../../../shared/types'
+import type { AppConfig } from '../../../shared/types'
 import { cn } from '@/lib'
 import SettingsButton from './SettingsButton'
 import { Tooltip } from './ui/tooltip'
@@ -9,7 +9,7 @@ import { Tooltip } from './ui/tooltip'
 export type Page = 'servers' | 'downloads'
 
 const pages: { page: Page; label: string; hint: string; icon: typeof faServer }[] = [
-  { page: 'servers', label: 'Server', hint: 'Keep the scripts in your server folders up to date', icon: faServer },
+  { page: 'servers', label: 'Server', hint: 'See which server scripts are outdated and download their new versions', icon: faServer },
   { page: 'downloads', label: 'Download', hint: 'Download many assets from your account at once', icon: faDownload }
 ]
 
@@ -37,12 +37,9 @@ interface Props {
   onPage: (page: Page) => void
   config: AppConfig | null
   onConfig: (cfg: AppConfig) => void
-  appUpdate: AppUpdateState | null
-  onShowUpdate: () => void
 }
 
-export default function NavRail({ page, onPage, config, onConfig, appUpdate, onShowUpdate }: Props) {
-  const update = appUpdate?.status === 'available' || appUpdate?.status === 'downloading' || appUpdate?.status === 'ready'
+export default function NavRail({ page, onPage, config, onConfig }: Props) {
   return (
     <nav className="flex w-[88px] shrink-0 flex-col items-center gap-1.5 border-r border-separator/60 py-3">
       {pages.map((p) => (
@@ -51,15 +48,7 @@ export default function NavRail({ page, onPage, config, onConfig, appUpdate, onS
         </Tooltip>
       ))}
       <div className="mt-auto flex flex-col items-center gap-1.5">
-        {update && (
-          <RailButton
-            icon={faCircleArrowUp}
-            tone="accent"
-            label={appUpdate.status === 'ready' ? 'Restart' : appUpdate.status === 'downloading' ? `${appUpdate.percent}%` : 'Update'}
-            onClick={onShowUpdate}
-          />
-        )}
-        <SettingsButton config={config} onConfig={onConfig} appUpdate={appUpdate} onShowUpdate={onShowUpdate} trigger={<RailButton icon={faGear} label="Settings" aria-label="Settings" />} />
+        <SettingsButton config={config} onConfig={onConfig} trigger={<RailButton icon={faGear} label="Settings" aria-label="Settings" />} />
       </div>
     </nav>
   )

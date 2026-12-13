@@ -2,10 +2,10 @@ import type { ConflictChoice, DownloadEntity, DownloadProgress, DownloadResult }
 import { busy } from './busy'
 import { listDownloadables, runDownloads } from './downloads'
 import { log } from './log'
-import { cancelServers, checkServers, lastServerResults, linkServerScript, pickServerRows, serverBusy, serverState, updateServers } from './servers'
+import { cancelServers, checkServers, downloadDirProblem, lastServerResults, linkServerScript, pickServerRows, serverBusy, serverState, updateServers } from './servers'
 import { getConfig, updateConfig } from './store'
 
-// Server checks, updates and downloads started from outside the window (MCP tools, Discord commands), with the same locks as the window.
+// Server checks and downloads started from outside the window (MCP tools, Discord commands), with the same locks as the window.
 
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
@@ -39,7 +39,8 @@ export function serverStatus() {
       status: r.status,
       openCopy: !r.escrowed,
       asset: r.grantId === null ? null : { grantId: r.grantId, name: r.assetName, author: r.author, matchedBy: r.matchedBy },
-      note: r.note
+      note: r.note,
+      downloadedTo: r.downloadedTo
     })),
     lastUpdate: lastServerResults()
   }
@@ -57,17 +58,17 @@ export function startServerCheck(): string {
   return 'Check started.'
 }
 
-export function startServerUpdate(targets: string[] | 'outdated', openCopies: boolean, source: 'mcp' | 'discord') {
+export function startServerUpdate(targets: string[] | 'outdated', source: 'mcp' | 'discord') {
   free()
-  const { paths, skipped } = pickServerRows(targets, openCopies)
-  if (paths.length) void updateServers(paths, source).catch((e) => log('remote', `update failed: ${errorText(e)}`))
+  const { paths, skipped } = pickServerRows(targets)
+  if (paths.length) void updateServers(paths, source).catch((e) => log('remote', `server download failed: ${errorText(e)}`))
   return { started: paths.map((p) => serverState().scripts?.find((s) => s.path === p)?.name ?? p), skipped }
 }
 
 export function cancelServerUpdate(): string {
-  if (!serverState().updating) return 'No server update is running.'
+  if (!serverState().updating) return 'No server download is running.'
   cancelServers()
-  return 'Cancel asked; the script being installed finishes first.'
+  return 'Cancel asked; the current download stops.'
 }
 
 export async function linkServer(script: string, grantId: number | null): Promise<string> {
@@ -112,6 +113,8 @@ export async function startDownload(list: 'granted' | 'created', assets: (number
   free()
   const { downloadDir, downloadExtract } = getConfig()
   if (!downloadDir) throw new Error('Pick a download folder on the Download page first.')
+  const overlap = downloadDirProblem(downloadDir, getConfig().servers.dirs)
+  if (overlap) throw new Error(overlap)
   const entity = entityOf(list)
   busy.downloading = true
   try {

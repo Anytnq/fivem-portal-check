@@ -1,4 +1,4 @@
-import { faBoxArchive, faCheck, faCheckDouble, faCircleNotch, faCircleXmark, faFolderPlus, faLink, faMagnifyingGlass, faRotate, faTriangleExclamation, faXmark } from '@fortawesome/free-solid-svg-icons'
+import { faCheck, faCheckDouble, faCircleNotch, faCircleXmark, faFolderOpen, faFolderPlus, faLink, faMagnifyingGlass, faRotate, faTriangleExclamation, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import * as Popover from '@radix-ui/react-popover'
 import { Command } from 'cmdk'
@@ -27,7 +27,7 @@ interface Props {
 
 type Filter = 'outdated' | 'unknown' | 'unmatched' | 'all'
 
-const order: Record<ServerScriptStatus, number> = { outdated: 0, unknown: 1, latest: 2, unmatched: 3 }
+const order: Record<ServerScriptStatus, number> = { outdated: 0, downloaded: 1, unknown: 2, latest: 3, unmatched: 4 }
 const intervals: { value: string; label: string }[] = [
   { value: '15', label: '15m' },
   { value: '30', label: '30m' },
@@ -42,7 +42,7 @@ function timeUntil(iso: string): string {
   return m < 1 ? 'in a moment' : m < 60 ? `in ${m}m` : `in ${Math.floor(m / 60)}h ${m % 60}m`
 }
 
-/** Picks the granted asset a script updates from, or hands it back to matching by name. */
+/** Picks the granted asset a script gets its new versions from, or hands it back to matching by name. */
 function GrantPicker({ script, grants, disabled, children }: { script: ServerScript; grants: GrantChoice[]; disabled: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -150,7 +150,7 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
     setError(null)
     try {
       const { done, failed } = await window.api.updateServerScripts(paths)
-      if (done || failed) setResult(failed ? { ok: false, text: `${done} updated, ${failed} failed. Hover the red mark for the reason.` } : { ok: true, text: `${done} updated.` })
+      if (done || failed) setResult(failed ? { ok: false, text: `${done} downloaded, ${failed} failed. Hover the red mark for the reason.` } : { ok: true, text: `${done} downloaded. Install ${done === 1 ? 'it' : 'them'} on the server.` })
     } catch (e) {
       setResult({ ok: false, text: errorMessage(e) })
       onAuthError(e)
@@ -161,11 +161,11 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
 
   const scripts = state?.scripts ?? null
   const outdated = (scripts ?? []).filter((s) => s.status === 'outdated')
+  const downloaded = (scripts ?? []).filter((s) => s.status === 'downloaded')
   const unmatched = (scripts ?? []).filter((s) => s.status === 'unmatched')
   const unknown = (scripts ?? []).filter((s) => s.status === 'unknown')
-  const ready = outdated.filter((s) => s.escrowed)
   const tabs: { value: Filter; label: string; count: number }[] = [
-    { value: 'outdated', label: 'Outdated', count: outdated.length },
+    { value: 'outdated', label: 'Outdated', count: outdated.length + downloaded.length },
     { value: 'unknown', label: 'Unknown', count: unknown.length },
     { value: 'unmatched', label: 'Not matched', count: unmatched.length },
     { value: 'all', label: 'All', count: scripts?.length ?? 0 }
@@ -173,7 +173,7 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
     return (scripts ?? [])
-      .filter((s) => filter === 'all' || s.status === filter)
+      .filter((s) => filter === 'all' || s.status === filter || (filter === 'outdated' && s.status === 'downloaded'))
       .filter((s) => !q || s.name.toLowerCase().includes(q) || s.assetName?.toLowerCase().includes(q) || s.folder.toLowerCase().includes(q))
       .sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name))
   }, [scripts, filter, query])
@@ -182,15 +182,15 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
     const p = progress[s.path]
     if (p?.status === 'running') {
       return (
-        <Tooltip content={p.message ?? 'Updating'}>
+        <Tooltip content={p.message ?? 'Downloading'}>
           <span className="text-footnote text-label-2 tabular-nums">{percent(p.progress) || <FontAwesomeIcon icon={faCircleNotch} spin />}</span>
         </Tooltip>
       )
     }
     const mark =
       p?.status === 'done' ? (
-        <Tooltip content={p.message ?? 'Updated'}>
-          <span className="grid size-5 place-items-center rounded-full bg-accent text-[10px] text-on-accent" aria-label={p.message ?? 'Updated'}>
+        <Tooltip content={p.message ?? 'Downloaded'}>
+          <span className="grid size-5 place-items-center rounded-full bg-accent text-[10px] text-on-accent" aria-label={p.message ?? 'Downloaded'}>
             <FontAwesomeIcon icon={faCheck} />
           </span>
         </Tooltip>
@@ -205,9 +205,15 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
       <>
         {mark}
         {s.status === 'outdated' ? (
-          <Button variant={s.escrowed ? 'tinted' : 'plain'} size="sm" disabled={busy} onClick={() => update([s.path])}>
-            Update
+          <Button variant="tinted" size="sm" disabled={busy} onClick={() => update([s.path])}>
+            Download
           </Button>
+        ) : s.status === 'downloaded' ? (
+          <Tooltip content={s.downloadedTo ?? 'Downloaded'}>
+            <Button variant="plain" size="sm" icon={faFolderOpen} onClick={() => window.api.openServerDownload(s.path).catch((e: unknown) => setError(errorMessage(e)))}>
+              Downloaded
+            </Button>
+          </Tooltip>
         ) : s.status === 'latest' ? (
           !mark && <Tag>Up to date</Tag>
         ) : s.status === 'unknown' ? (
@@ -219,7 +225,7 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
             </Tooltip>
             {s.portalVersion && (
               <Button variant="plain" size="sm" disabled={busy} onClick={() => update([s.path])}>
-                Update
+                Download
               </Button>
             )}
           </>
@@ -241,7 +247,7 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
         <div className="mx-auto flex max-w-[1120px] flex-col gap-6 px-8 pt-6 pb-16">
           <div>
             <h1 className="text-title font-bold tracking-[0.01em]">Server scripts</h1>
-            <p className="mt-1 text-footnote text-label-2">Finds the scripts in your server folders, compares them with the assets granted to you and installs new versions.</p>
+            <p className="mt-1 text-footnote text-label-2">Finds the scripts in your server folders, compares them with the assets granted to you and downloads new versions to your download folder. Your team installs them; the server folders are never changed.</p>
           </div>
 
           {auth !== 'loggedIn' ? (
@@ -325,7 +331,7 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
                               </GrantPicker>
                             )}
                             {s.note && (
-                              <span className={cn('truncate', s.status === 'unknown' ? 'text-label-3' : 'text-orange')} title={s.note}>
+                              <span className={cn('truncate', s.status === 'unknown' ? 'text-label-3' : s.status === 'downloaded' ? 'text-label-2' : 'text-orange')} title={s.note}>
                                 · {s.note}
                               </span>
                             )}
@@ -346,20 +352,22 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
                     {state?.checking
                       ? 'Checking the portal'
                       : state?.updating
-                        ? 'Updating'
+                        ? 'Downloading'
                         : outdated.length
-                          ? `${outdated.length} ${outdated.length === 1 ? 'update' : 'updates'} available`
-                          : state?.checkedAt
-                            ? 'No updates found'
-                            : 'Not checked yet'}
+                          ? `${outdated.length} ${outdated.length === 1 ? 'update' : 'updates'} to download`
+                          : downloaded.length
+                            ? `${downloaded.length} waiting to be installed`
+                            : state?.checkedAt
+                              ? 'No updates found'
+                              : 'Not checked yet'}
                   </span>
                   <span className="text-caption text-label-2">
                     {busy ? (state?.step ?? 'Working') : state?.checkedAt ? `Checked ${timeAgo(state.checkedAt)}` : 'The portal has not been checked yet.'}
                     {!busy && unknown.length > 0 && state?.checkedAt && ` · ${unknown.length} could not be compared, see Unknown`}
-                    {!busy && outdated.length > ready.length && ` · ${outdated.length - ready.length} open ${outdated.length - ready.length === 1 ? 'copy is' : 'copies are'} left out, update ${outdated.length - ready.length === 1 ? 'it' : 'them'} one by one`}
+                    {!busy && outdated.length > 0 && downloaded.length > 0 && ` · ${downloaded.length} downloaded, waiting to be installed`}
                   </span>
-                  <Button variant="prominent" icon={faCheckDouble} busy={state?.updating} disabled={busy || !ready.length} onClick={() => update(ready.map((s) => s.path))} className="mt-1 justify-center">
-                    {state?.updating ? 'Updating' : ready.length ? `Update all (${ready.length})` : 'Update all'}
+                  <Button variant="prominent" icon={faCheckDouble} busy={state?.updating} disabled={busy || !outdated.length || !config.downloadDir} onClick={() => update(outdated.map((s) => s.path))} className="mt-1 justify-center">
+                    {state?.updating ? 'Downloading' : outdated.length ? `Download all (${outdated.length})` : 'Download all'}
                   </Button>
                   {state?.updating ? (
                     <Button
@@ -384,17 +392,38 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
                 </div>
 
                 <Group
-                  header="Automatic updates"
+                  header="Download folder"
+                  aside={
+                    <Button variant="plain" size="sm" icon={faFolderPlus} onClick={() => run(() => window.api.pickDownloadDir())} className="-mr-3">
+                      {config.downloadDir ? 'Change' : 'Pick'}
+                    </Button>
+                  }
+                  footer="New versions are unpacked to server-updates\<asset>\<version> in this folder, the same one the Download page uses. Copy them into the server yourself."
+                >
+                  <Row>
+                    <span className={cn('min-w-0 flex-1 truncate text-footnote', !config.downloadDir && 'text-orange')} title={config.downloadDir ?? undefined}>
+                      {config.downloadDir ?? 'Pick a folder first'}
+                    </span>
+                    {config.downloadDir && (
+                      <Tooltip content="Open the folder">
+                        <Button variant="plain" size="icon" icon={faFolderOpen} aria-label="Open the download folder" onClick={() => window.api.openDownloadDir().catch((e: unknown) => setError(errorMessage(e)))} className="-mr-2 size-7" />
+                      </Tooltip>
+                    )}
+                  </Row>
+                </Group>
+
+                <Group
+                  header="Automatic downloads"
                   footer={
                     servers.auto
-                      ? `While the app is open it checks every ${every(servers.interval)} and installs new versions of escrowed scripts whose asset it already knows.${state?.checking || state?.updating ? ' Running now.' : state?.nextCheck ? ` Next check ${timeUntil(state.nextCheck)}.` : ''}`
-                      : 'Off: nothing is installed until you press Update.'
+                      ? `While the app is open it checks every ${every(servers.interval)} and downloads the new versions of matched scripts. Nothing is installed.${state?.checking || state?.updating ? ' Running now.' : state?.nextCheck ? ` Next check ${timeUntil(state.nextCheck)}.` : ''}`
+                      : 'Off: nothing is downloaded until you press Download.'
                   }
                 >
                   <Row>
-                    <span className="text-footnote">Update automatically</span>
+                    <span className="text-footnote">Download automatically</span>
                     <span className="ml-auto">
-                      <Switch checked={servers.auto} disabled={!servers.dirs.length} onCheckedChange={(on) => run(() => window.api.setServerSettings({ auto: on }))} label="Update automatically" />
+                      <Switch checked={servers.auto} disabled={!servers.dirs.length || !config.downloadDir} onCheckedChange={(on) => run(() => window.api.setServerSettings({ auto: on }))} label="Download automatically" />
                     </span>
                   </Row>
                   <Row>
@@ -411,7 +440,7 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
                       Add
                     </Button>
                   }
-                  footer={`Old folders are ${servers.backup ? 'moved to <server folder>.portal-push\\backups' : 'deleted'}${servers.keep.length ? `, and ${servers.keep.join(', ')} ${servers.keep.length === 1 ? 'is' : 'are'} carried over` : ''}. Change this in Settings, Server updates.`}
+                  footer="The app only reads these folders. It never changes, adds or deletes a file in them."
                 >
                   {servers.dirs.length ? (
                     servers.dirs.map((dir) => (
@@ -419,9 +448,6 @@ export default function ServersPage({ config, auth, account, waiting, onLogin, o
                         <span className="min-w-0 flex-1 truncate text-footnote" title={dir}>
                           {dir}
                         </span>
-                        <Tooltip content="Open backups">
-                          <Button variant="plain" size="icon" icon={faBoxArchive} aria-label="Open backups" onClick={() => window.api.openServerBackups(dir).catch((e) => setError(errorMessage(e)))} className="-mr-2 size-7" />
-                        </Tooltip>
                         <Tooltip content="Remove from the list">
                           <Button variant="plain" size="icon" icon={faXmark} aria-label={`Remove ${dir}`} disabled={busy} onClick={() => run(() => window.api.removeServerDir(dir))} className="-mr-2 size-7 hover:text-red" />
                         </Tooltip>

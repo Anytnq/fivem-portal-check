@@ -1,4 +1,4 @@
-import type { AppConfig, DiscordState, AppUpdateState, ConflictChoice, DownloadConflict, Downloadable, DownloadProgress, ServerProgress, ServerScript, ServerState } from '../shared/types'
+import type { AppConfig, DiscordState, ConflictChoice, DownloadConflict, Downloadable, DownloadProgress, ServerProgress, ServerScript, ServerState } from '../shared/types'
 import type { Api } from './index'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -10,7 +10,7 @@ const own: [string, string][] = [['tgiann-hud', '2.3.0'], ['tgiann-housing', '3.
 const config: AppConfig = {
   downloadDir: 'D:\\FiveM\\downloads',
   downloadExtract: true,
-  servers: { dirs: ['D:\\FXServer\\server-data\\resources'], auto: true, interval: 60, backup: true, keep: ['config.lua'], links: {} },
+  servers: { dirs: ['D:\\FXServer\\server-data\\resources'], auto: true, interval: 60, links: {} },
   mcp: { enabled: true, port: 47823 },
   discord: { enabled: true, channel: '813192868906532905', roleId: '1133238864895550002' },
   discordToken: true
@@ -45,7 +45,7 @@ const granted: Downloadable[] = (
 const serverDir = 'D:\\FXServer\\server-data\\resources'
 const serverRow = (name: string, folder: string, version: string | null, portal: string | null, grant: [number, string, string] | null, extra: Partial<ServerScript> = {}): ServerScript => {
   const status = !grant ? 'unmatched' : !portal || !version ? 'unknown' : version === portal ? 'latest' : 'outdated'
-  return { path: `${serverDir}\\${folder}\\${name}`, name, server: serverDir, folder, version, escrowed: true, grantId: grant?.[0] ?? null, assetName: grant?.[1] ?? null, author: grant?.[2] ?? null, matchedBy: grant ? 'installed' : null, portalVersion: portal, status, note: null, ...extra }
+  return { path: `${serverDir}\\${folder}\\${name}`, name, server: serverDir, folder, version, escrowed: true, grantId: grant?.[0] ?? null, assetName: grant?.[1] ?? null, author: grant?.[2] ?? null, matchedBy: grant ? 'installed' : null, portalVersion: portal, status, note: null, downloadedTo: null, ...extra }
 }
 const serverScripts: ServerScript[] = [
   serverRow('bodycam', '[scripts]', '1.2.0', '1.3.1', [90000, 'bodycam', 'Northwind Studio']),
@@ -54,8 +54,8 @@ const serverScripts: ServerScript[] = [
   serverRow('dealership', '[scripts]', '1.8.0', '1.8.0', [90001, 'dealership', 'Northwind Studio']),
   serverRow('racing-ui', '[scripts]', '0.9.3', '0.9.3', [90006, 'racing-ui', 'Pacific Devs']),
   serverRow('lockpick', '[minigames]', '1.0.1', '1.0.1', [90004, 'lockpick-minigame', 'Lowrider Labs'], { matchedBy: 'link' }),
-  serverRow('weather-sync', '[scripts]', null, '2.2.0', [90007, 'weather-sync', 'Blocky Maps'], { note: 'fxmanifest.lua has no version. Update by hand if needed.' }),
-  serverRow('tgiann-core', '[tgiann]', '1.6.0', '1.7.0', [90010, 'tgiann-core', 'TGIANN'], { escrowed: false, note: 'No .fxap file, so this looks like an open copy. It is only updated by hand.' }),
+  serverRow('weather-sync', '[scripts]', null, '2.2.0', [90007, 'weather-sync', 'Blocky Maps'], { note: 'fxmanifest.lua has no version. Download it once and install it; the app tracks it from then on.' }),
+  serverRow('tgiann-core', '[tgiann]', '1.6.0', '1.7.0', [90010, 'tgiann-core', 'TGIANN'], { escrowed: false }),
   serverRow('oxmysql', '[standalone]', '2.11.2', null, null),
   serverRow('ox_lib', '[standalone]', '3.30.0', null, null),
   serverRow('es_extended', '[core]', '1.12.4', null, null)
@@ -80,13 +80,6 @@ let cancelDownloadDemo = false
 const conflictListeners = new Set<(c: DownloadConflict[]) => void>()
 let answerDemo: ((choices: Record<string, ConflictChoice>) => void) | null = null
 
-let appUpdate: AppUpdateState = { status: 'latest', current: '2.0.0', version: null, notes: '', percent: 0, portable: false, error: null }
-const appUpdateListeners = new Set<(s: AppUpdateState) => void>()
-const setAppUpdate = (patch: Partial<AppUpdateState>) => {
-  appUpdate = { ...appUpdate, ...patch }
-  appUpdateListeners.forEach((cb) => cb(appUpdate))
-}
-
 export const demoApi: Api = {
   getConfig: async () => config,
   checkAuth: async () => ({ ok: true, reason: null }),
@@ -95,20 +88,7 @@ export const demoApi: Api = {
   browserLogin: async () => true,
   cancelBrowserLogin: async () => undefined,
   openExtensionFolder: async () => '',
-  getAppUpdate: async () => appUpdate,
-  checkAppUpdate: async () => setAppUpdate({ status: 'available', version: '2.1.0', notes: 'New\n\n• /update in Discord shows the outdated scripts first\n• download_assets can unzip into another folder' }),
-  downloadAppUpdate: async () => {
-    for (const percent of [12, 38, 64, 91]) {
-      setAppUpdate({ status: 'downloading', percent })
-      await wait(300)
-    }
-    setAppUpdate({ status: 'ready', percent: 100 })
-  },
-  installAppUpdate: async () => setAppUpdate({ status: 'latest', current: '2.1.0', version: null, notes: '', percent: 0 }),
-  onAppUpdate: (cb) => {
-    appUpdateListeners.add(cb)
-    return () => appUpdateListeners.delete(cb)
-  },
+  appVersion: async () => '3.0.0',
   openLog: async () => '',
   listDownloadables: async (entity) =>
     entity === 'asset-grants'
@@ -193,8 +173,9 @@ export const demoApi: Api = {
         serverProgressListeners.forEach((cb) => cb({ path, status: 'running', message: `Downloading ${row.portalVersion}`, progress }))
         await wait(150)
       }
-      Object.assign(row, { version: row.portalVersion, status: 'latest', note: null })
-      serverProgressListeners.forEach((cb) => cb({ path, status: 'done', message: `Updated to ${row.portalVersion}, kept 1 of your files` }))
+      const folder = `${config.downloadDir}\\server-updates\\${row.assetName}\\${row.portalVersion}`
+      Object.assign(row, { status: 'downloaded', downloadedTo: folder, note: `Downloaded to ${folder}. Install it on the server; the next check sees it.` })
+      serverProgressListeners.forEach((cb) => cb({ path, status: 'done', message: `Downloaded ${row.portalVersion} to ${folder}` }))
     }
     serverState.updating = false
     emitServers()
@@ -206,7 +187,7 @@ export const demoApi: Api = {
     return { ...config }
   },
   linkServerScript: async () => undefined,
-  openServerBackups: async () => '',
+  openServerDownload: async () => '',
   onServerState: (cb) => {
     serverStateListeners.add(cb)
     return () => serverStateListeners.delete(cb)

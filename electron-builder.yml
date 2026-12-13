@@ -8,10 +8,6 @@ files:
 extraResources:
   - from: extension
     to: extension
-publish:
-  provider: github
-  owner: Anytnq
-  repo: fivem-portal-check
 electronFuses:
   runAsNode: false
   enableCookieEncryption: true

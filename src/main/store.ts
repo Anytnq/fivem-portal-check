@@ -9,7 +9,7 @@ const file = join(app.getPath('userData'), 'config.json')
 const defaults: AppConfig = {
   downloadDir: null,
   downloadExtract: false,
-  servers: { dirs: [], auto: false, interval: 60, backup: true, keep: [], links: {} },
+  servers: { dirs: [], auto: false, interval: 60, links: {} },
   mcp: { enabled: false, port: 47823 },
   discord: { enabled: false, channel: '', roleId: '' },
   discordToken: false
@@ -20,7 +20,8 @@ const saved = readJsonFile<Partial<AppConfig>>(file)
 const config: AppConfig = {
   downloadDir: saved?.downloadDir ?? defaults.downloadDir,
   downloadExtract: saved?.downloadExtract ?? defaults.downloadExtract,
-  servers: { ...defaults.servers, ...saved?.servers },
+  // backup and keep were for replacing folders in the server, which the app no longer does.
+  servers: (({ backup: _b, keep: _k, ...rest }: Partial<AppConfig['servers']> & { backup?: unknown; keep?: unknown }) => ({ ...defaults.servers, ...rest }))(saved?.servers ?? {}),
   mcp: { ...defaults.mcp, ...saved?.mcp },
   discord: { ...defaults.discord, ...saved?.discord },
   discordToken: false

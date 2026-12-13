@@ -12,7 +12,7 @@
 
 <p align="center">
   <b>Keep the scripts in your FiveM server up to date from the Cfx.re Portal, and download your assets in bulk.</b><br>
-  Outdated scripts found and updated on their own, granted and own assets downloaded and unpacked in one go.<br>
+  Outdated scripts found and their new versions downloaded for your team to install, granted and own assets downloaded and unpacked in one go.<br>
   With a Discord bot for your team and a local MCP server for your AI assistant. On Windows, or headless on a Linux server.
 </p>
 
@@ -40,7 +40,7 @@
 
 ## Why
 
-Keeping a FiveM server current used to mean opening the portal, checking every script you bought for a new version, downloading each zip, unpacking it over the old folder and hoping you kept your `config.lua`. FiveM Portal Check compares the scripts in your server folders with the assets granted to you, shows what is outdated and installs new versions with one click, or every hour on its own.
+Keeping a FiveM server current used to mean opening the portal, checking every script you bought for a new version, downloading each zip, unpacking it over the old folder and hoping you kept your `config.lua`. FiveM Portal Check compares the scripts in your server folders with the assets granted to you, shows what is outdated and downloads the new versions, unpacked, to one folder: by hand or every hour on its own. It never touches the server. Your team looks at the new version and installs it, so nothing changes on a live server without a person deciding it.
 
 ## Features
 
@@ -51,7 +51,7 @@ The bar on the left has two pages: **Server** keeps the scripts in your server f
     <td width="50%" valign="top">
       <img src="docs/servers.gif" alt="Server page updating every outdated script at once"><br>
       <b>Server</b><br>
-      <sub>See which scripts in your server are outdated and update one, all, or every hour on its own.</sub>
+      <sub>See which scripts in your server are outdated and download their new versions, one, all, or every hour on its own. Your team installs them.</sub>
     </td>
     <td width="50%" valign="top">
       <img src="docs/downloads.gif" alt="Download page ticking updated assets, downloading them and asking about folders already there"><br>
@@ -61,10 +61,10 @@ The bar on the left has two pages: **Server** keeps the scripts in your server f
   </tr>
 </table>
 
-- **Discord bot.** Posts new versions and finished updates to a channel and takes `/status`, `/check` and `/update` from your team. See [Discord bot](#discord-bot).
-- **AI tools (MCP).** A local MCP server lets Claude Code and other AI tools check and update your server scripts, download assets and look up portal versions. See [AI tools (MCP)](#ai-tools-mcp).
+- **Discord bot.** Posts new versions and finished downloads to a channel and takes `/status`, `/check` and `/download` from your team. See [Discord bot](#discord-bot).
+- **AI tools (MCP).** A local MCP server lets Claude Code and other AI tools check your server scripts, download their new versions, download assets and look up portal versions. See [AI tools (MCP)](#ai-tools-mcp).
 - **Linux server.** A headless build runs as a systemd service on the server itself, with the login data encrypted. See [Linux server](#linux-server).
-- **Updates itself.** The installed app finds new releases of this repository, shows the notes and installs them. The portable exe links to the download page.
+- **No automatic installs.** Nothing on your server is changed by the app, and the app does not update itself either: you install new versions of scripts and of the app by hand.
 - **Log in with the browser you already use.** No passwords and no copied cookies. See [Logging in](#logging-in).
 - **Clear errors.** Every step shows its own status, and everything goes to a log file you can open from the app.
 
@@ -73,7 +73,9 @@ The bar on the left has two pages: **Server** keeps the scripts in your server f
 1. Download the latest **`FiveM-Portal-Check-Setup-x.y.z.exe`** (installer) or **`FiveM-Portal-Check-x.y.z-portable.exe`** from [Releases](../../releases).
 2. Download **`FiveM-Portal-Check-Connector-x.y.z.zip`** from the same release and extract it.
 3. Open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick the extracted folder. The installed app also ships the extension; `...` → **Open browser extension folder** shows where.
-4. Start the app, click **Log in with browser**, then add your server folder on the **Server** page.
+4. Start the app, click **Log in with browser**, then add your server folder and pick a download folder outside it on the **Server** page.
+
+The app does not update itself. For a new version, download it from [Releases](../../releases) and install it over the old one; **Settings → App** shows the installed version and links there.
 
 For a Linux server without a screen, see [Linux server](#linux-server).
 
@@ -88,21 +90,29 @@ FiveM Portal Check 2.0 is the same app without the Push and Escrow pages, under 
 3. The installed browser extension keeps working; load the new Connector zip when you like to see the new name.
 4. If you added the MCP server to Claude Code before, add it again with **Copy Claude Code command**: it is now called `portal-check`, and the push tools are gone.
 
+### Coming from 2.x
+
+From 3.0 the app no longer replaces anything in your server and no longer updates itself:
+
+1. Install 3.0 by hand from [Releases](../../releases); 2.x does not find it on its own.
+2. Pick a download folder outside your server folders on the **Server** page. New versions go to `<download folder>/server-updates`, and your team installs them.
+3. The `<server folder>.portal-push` backup folders of 2.x are no longer used; delete them once you do not need the old copies.
+4. In Discord, `/download` takes the place of `/update`. In MCP clients, `download_server_updates` and `cancel_server_download` take the place of `update_server_scripts` and `cancel_server_update`.
+
 ## Server updates
 
 <p align="center">
-  <img src="docs/screenshot-servers.png" alt="Server page with outdated scripts and automatic updates on" width="100%">
+  <img src="docs/screenshot-servers.png" alt="Server page with outdated scripts, a download folder and automatic downloads on" width="100%">
 </p>
 
-The **Server** page keeps the scripts you bought up to date in your server. Add the folder that holds your resources (for example `server-data/resources`); every folder with an `fxmanifest.lua` under it shows up, `[category]` folders included.
+The **Server** page finds the scripts in your server that are behind the portal and downloads their new versions. It never installs them: the app only reads the server folders, and your team copies the new version in after a look. Add the folder that holds your resources (for example `server-data/resources`); every folder with an `fxmanifest.lua` under it shows up, `[category]` folders included.
 
-- **Matching.** A script is matched to an asset granted to you: first a link you picked by hand, then the asset the app last installed there, then the asset the Download page unpacked there, then the same name (case, spaces and dashes ignored). Your own assets are in the granted list too. Anything else shows under **Not matched**, where **Link** picks the asset by hand. A script matched only by its name could be another seller's script with the same name, so its first update is always by hand; after that the app knows the asset and updates it automatically.
-- **Versions.** The installed version comes from `fxmanifest.lua`, the portal version is the one the portal website would give you. After the app has installed a version, it remembers which one, so a script whose `fxmanifest.lua` carries another number than the portal does not show as outdated again. A version that can not be compared shows as **Unknown** and can still be updated by hand.
+- **Download folder.** Set it on the Server page or the Download page; both use the same one. New versions of server scripts go to `<download folder>/server-updates/<asset>/<version>`, unpacked, with every resource of the asset's zip in it. The download folder must lie outside your server folders, so nothing the app writes can end up in the server.
+- **Matching.** A script is matched to an asset granted to you: first a link you picked by hand, then an install the app saw before, then the asset the Download page unpacked there, then the same name (case, spaces and dashes ignored). Your own assets are in the granted list too. Anything else shows under **Not matched**, where **Link** picks the asset by hand. A match by name could be another seller's script with the same name, so check the asset shown under the script name.
+- **Versions.** The installed version comes from `fxmanifest.lua`, the portal version is the one the portal website would give you. A version that can not be compared shows as **Unknown** and can still be downloaded. When your team installs a download, the app sees the new `fxmanifest.lua` on the next check and from then on knows which portal version is installed, even if the numbers do not compare.
 - **Few portal requests.** A check reads the granted list once, and the versions only of matched assets that changed since the last check, one after another. The Cfx.re firewall blocks apps that ask too much, so nothing else is read.
-- **Updating.** **Update** on a row, or **Update all**, downloads the newest version and puts it in place of the old folder, under the same name and in the same `[category]` folder. Other resources in the same zip replace folders of the same name in that server folder only when those folders are escrowed and already tied to the same asset (linked by hand or installed from it before). A library the seller bundled never replaces the server's own copy; it is listed and left out. Nothing is added to `server.cfg`, and no resource is restarted: the server loads the new files on its next restart or `ensure`.
-- **Open copies are safe.** A folder without the `.fxap` file of Asset Escrow looks like an open source copy, for example your own script under development. It is never updated automatically and asks before a manual update, since the portal gives the encrypted build.
-- **The old folder.** Settings (the gear at the bottom of the left bar), Server updates decides what happens to it. By default it is moved to `<server folder>.portal-push\backups` beside the server folder, where FXServer does not look, and the newest 3 of each script are kept; turned off, it is deleted. Files that match the patterns you add there (`config.lua`, `data/`) are copied from the old folder over the new version. If a running server keeps the folder locked, the old one stays and the row shows an error.
-- **Automatic updates.** With **Update automatically** on, the app checks every 15 minutes to 6 hours while it is open and installs the new versions of escrowed scripts whose asset it already knows. A check waits while a download is going.
+- **Downloading.** **Download** on a row, or **Download all**, fetches the newest version. The row then shows **Downloaded**; click it to open the folder. It stays that way until the new version is in the server. Other scripts of the same asset share the download. Open copies (no `.fxap` file, for example your own script under development) are marked, since the portal gives the encrypted build.
+- **Automatic downloads.** With **Download automatically** on, the app checks every 15 minutes to 6 hours while it is open and downloads every new version of a matched script. A version is downloaded once; a check waits while a download from the Download page is going.
 
 ## Download assets
 
@@ -123,7 +133,7 @@ The **Download** page in the left bar has two lists: **Granted to me** (assets y
 The bot posts to one channel of your Discord server while the app is open:
 
 - **Updates available:** after a check, the scripts that became outdated since the last post.
-- **Updated:** after every update run, from the app, the automatic run, an AI tool or Discord, each script with its old and new version, or the error.
+- **Downloaded:** after every download run, from the app, the automatic run, an AI tool or Discord, each script with its old and new version and the folder, or the error. A reminder that nothing on the server was changed.
 
 <p align="center">
   <img src="docs/screenshot-settings.png" alt="Settings, Discord bot: switch, bot token, channel ID, role ID and Send test message" width="80%">
@@ -133,15 +143,15 @@ It also adds three slash commands to that server:
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `/status` | everyone | The outdated scripts and when the last check ran. |
+| `/status` | everyone | The outdated scripts, which of them are downloaded and waiting to be installed, and when the last check ran. |
 | `/check` | Manage Server, or the role set in Settings | Checks the portal now and answers with the result. |
-| `/update [script]` | Manage Server, or the role set in Settings | Updates the script (with autocomplete), or every outdated one. Open copies are never updated from Discord. |
+| `/download [script]` | Manage Server, or the role set in Settings | Downloads the new version of the script (with autocomplete), or of every outdated one, to the download folder. Nothing is installed. |
 
 **Set it up**
 
 1. In the [Discord Developer Portal](https://discord.com/developers/applications), make an application, open **Bot** and copy its token.
 2. Invite it with **OAuth2 → URL Generator**, scopes `bot` and `applications.commands`, permissions **Send Messages** and **Embed Links**.
-3. In the app, open **Settings → Discord bot**, paste the token, the channel ID and, if you like, the ID of the role that may run `/check` and `/update` (Developer Mode in Discord, right click, Copy ID), and switch it on. **Send test message** checks the channel.
+3. In the app, open **Settings → Discord bot**, paste the token, the channel ID and, if you like, the ID of the role that may run `/check` and `/download` (Developer Mode in Discord, right click, Copy ID), and switch it on. **Send test message** checks the channel.
 
 The token is stored encrypted with Windows DPAPI (on a [Linux server](#linux-server), with the service key) and never shown in the window. The bot needs no privileged intents and reads no messages; it only gets the commands sent to it.
 
@@ -151,7 +161,7 @@ The token is stored encrypted with Windows DPAPI (on a [Linux server](#linux-ser
   <img src="docs/screenshot-mcp.png" alt="Settings, AI tools (MCP): the server switch, its port and the Copy Claude Code command button" width="80%">
 </p>
 
-Ask your AI assistant to look after the server: *"check the server scripts and update everything that is outdated except mdt"*, or *"download every granted asset that changed and replace the old folders"*. The app runs a [Model Context Protocol](https://modelcontextprotocol.io) server that Claude Code and other MCP clients with Streamable HTTP support can use while the app is open.
+Ask your AI assistant to look after the server: *"check the server scripts and download everything that is outdated except mdt"*, or *"download every granted asset that changed"*. The app runs a [Model Context Protocol](https://modelcontextprotocol.io) server that Claude Code and other MCP clients with Streamable HTTP support can use while the app is open.
 
 **Set it up**
 
@@ -177,10 +187,10 @@ Ask your AI assistant to look after the server: *"check the server scripts and u
 
 | Tool | What it does |
 | --- | --- |
-| `server_status` | The scripts in your server folders: installed and portal version, status, matched asset, open copies, whether a check or update runs, and the results of the last update. |
+| `server_status` | The scripts in your server folders: installed and portal version, status (`downloaded` = waiting in the download folder), matched asset, open copies, whether a check or download runs, and the results of the last download. |
 | `check_server_scripts` | Starts a check, as **Check now** does. |
-| `update_server_scripts` | Starts an update of the named scripts, or of every outdated one. Open copies only with `include_open_copies`. |
-| `cancel_server_update` | Stops a running update after the script being installed. |
+| `download_server_updates` | Downloads the new versions of the named scripts, or of every outdated one, to `<download folder>/server-updates`. Nothing is installed. |
+| `cancel_server_download` | Stops a running download of server updates. |
 | `link_server_script` | Links a script to a granted asset by hand, or back to automatic matching. |
 | `list_downloadable_assets` | The granted or own assets on the Download page, with the version a download fetches. |
 | `download_assets` | Starts a download into the folder set on the Download page; taken folder names are all skipped or all replaced. |
@@ -195,12 +205,12 @@ Ask your AI assistant to look after the server: *"check the server scripts and u
 - The server is off until you switch it on, and listens on `127.0.0.1` only: other PCs can not reach it.
 - Every request needs the token from the copied command. It is made on this PC, stored encrypted with Windows DPAPI (on a [Linux server](#linux-server), with the service key) next to your other secrets, and never shown in the window. **New token** makes another one and the old one stops working.
 - Requests from a web page are refused (any request with an `Origin` header, and any host name other than `127.0.0.1` or `localhost`), so a site you open can not drive the app.
-- Checks, updates and downloads share their locks with the window: one at a time, and an automatic update waits for them. A tool only picks scripts from the last scan of your server folders.
-- An update replaces script folders on your server. Your AI client asks before it runs a tool, unless you allowed it to run them freely.
+- Checks and downloads share their locks with the window: one at a time, and an automatic run waits for them. A tool only picks scripts from the last scan of your server folders.
+- No tool changes your server folders. Your AI client asks before it runs a tool, unless you allowed it to run them freely.
 
 ## Linux server
 
-The Linux build runs on the server itself, without a screen: a systemd service does the automatic server updates, runs the Discord bot and the MCP server, and downloads assets when the bot or an AI tool asks. There is no window; you log in with a link from the command line and edit the settings in a file.
+The Linux build runs on the server itself, without a screen: a systemd service checks for new script versions and downloads them, runs the Discord bot and the MCP server, and downloads assets when the bot or an AI tool asks. There is no window; you log in with a link from the command line and edit the settings in a file.
 
 **Login data is encrypted.** On a server there is no keychain, so the app keeps the portal session in memory and saves it to `session.enc`, and the bot and MCP tokens to `secrets.json`, all encrypted with AES-256-GCM. The key is a file only root can read. systemd hands it to the service as a [credential](https://systemd.io/CREDENTIALS/), so the service user can not read it outside the service. A key file that other users can read is refused.
 
@@ -213,7 +223,7 @@ install -d -m 700 /etc/fivem-portal-check
 (umask 077; openssl rand -base64 48 > /etc/fivem-portal-check/key)
 ```
 
-Give `fivem-portal-check` write access to your resources folder **and the folder it is in**, since backups go to `<resources>.portal-push` beside it (for example: add the user to the group that owns the server files, and make them group-writable).
+Give `fivem-portal-check` read access to your resources folder, and write access to the download folder, which must lie outside it (for example `/srv/fivem/downloads`). The service never writes to the server.
 
 `/etc/systemd/system/fivem-portal-check.service`:
 
@@ -266,7 +276,7 @@ journalctl -u fivem-portal-check -f     # the log, also in ~/.config/fivem-porta
 
 ```json
 {
-  "servers": { "dirs": ["/srv/fivem/server-data/resources"], "auto": true, "interval": 60, "backup": true, "keep": ["config.lua"] },
+  "servers": { "dirs": ["/srv/fivem/server-data/resources"], "auto": true, "interval": 60 },
   "downloadDir": "/srv/fivem/downloads",
   "downloadExtract": true,
   "discord": { "enabled": true, "channel": "813192868906532905", "roleId": "" },
@@ -281,7 +291,7 @@ ssh -N -L 47823:127.0.0.1:47823 you@your-server
 claude mcp add --transport http --scope user portal-check http://127.0.0.1:47823/mcp --header "Authorization: Bearer <token>"
 ```
 
-As on Windows, open copies and scripts matched only by name are never updated automatically; update them with `/update` in Discord or with an AI tool. The Linux build does not update itself: install the new `.deb` and restart the service.
+New versions land in `/srv/fivem/downloads/server-updates/<asset>/<version>`; your team installs them. The Linux build does not update itself either: install the new `.deb` and restart the service.
 
 ## Logging in
 
@@ -304,16 +314,16 @@ On a [Linux server](#linux-server) there is no extension: `login` prints the lin
 
 | What | Where |
 | --- | --- |
-| Settings: server folders and update options, the download folder, Discord channel and role, MCP server switch and port | `%APPDATA%/fivem-portal-push/config.json` |
+| Settings: server folders and the automatic download, the download folder, Discord channel and role, MCP server switch and port | `%APPDATA%/fivem-portal-push/config.json` |
 | MCP token and Discord bot token, encrypted with Windows DPAPI | `%APPDATA%/fivem-portal-push/secrets.json` |
-| Granted assets and their versions from the last server check, what the app installed where | `%APPDATA%/fivem-portal-push/server-updates.json` |
-| Backups of replaced script folders, downloads in progress | `<server folder>.portal-push` beside each server folder |
+| Granted assets and their versions from the last server check, what was downloaded for which script and which installs the app has seen | `%APPDATA%/fivem-portal-push/server-updates.json` |
+| New versions of server scripts, downloads in progress | `<download folder>/server-updates` |
 | Log file | `%APPDATA%/fivem-portal-push/logs/portal-push.log` |
 | Portal session | the app's own browser profile in the same folder |
 
 On a [Linux server](#linux-server) the same files are in `~/.config/fivem-portal-push` of the service user (`/var/lib/fivem-portal-check/.config/fivem-portal-push`). There the portal session is `session.enc` and the tokens in `secrets.json` are encrypted with AES-256-GCM and the service key, not DPAPI.
 
-Nothing is sent anywhere except to `portal-api.cfx.re`, `portal.cfx.re`, `forum.cfx.re`, GitHub (for app updates, not on Linux) and, only when you switch the bot on, `discord.com` and `gateway.discord.gg`. During a browser login on Windows the app listens on `127.0.0.1:47821` for a few minutes so the extension can hand over the code; with the MCP server switched on it also listens on `127.0.0.1:47823`. The log contains request paths and status codes, never cookie values or tokens.
+Nothing is sent anywhere except to `portal-api.cfx.re`, `portal.cfx.re`, `forum.cfx.re` and, only when you switch the bot on, `discord.com` and `gateway.discord.gg`. The app does not look for updates of itself. During a browser login on Windows the app listens on `127.0.0.1:47821` for a few minutes so the extension can hand over the code; with the MCP server switched on it also listens on `127.0.0.1:47823`. The log contains request paths and status codes, never cookie values or tokens.
 
 ## Development
 
@@ -380,5 +390,5 @@ To force a version, add a `Release-As: 2.1.0` line at the end of a commit messag
 ## Credits
 
 - The portal endpoints were first mapped by [Tynopia/cfx-portal-upload](https://github.com/Tynopia/cfx-portal-upload) (MIT).
-- Started as a fork of [TGIANN/fivem-portal-push](https://github.com/TGIANN/fivem-portal-push) by TGIANN, the licensor in [LICENSE](LICENSE). Versions up to 1.11.0 in the [changelog](CHANGELOG.md) are from that repository; the data folder and the `.portal-push` backup folders still carry its name, so an existing install keeps its settings.
+- Started as a fork of [TGIANN/fivem-portal-push](https://github.com/TGIANN/fivem-portal-push) by TGIANN, the licensor in [LICENSE](LICENSE). Versions up to 1.11.0 in the [changelog](CHANGELOG.md) are from that repository; the data folder still carries its name, so an existing install keeps its settings.
 - Built with [Claude Code](https://claude.com/claude-code).

@@ -1,15 +1,13 @@
 import './paths'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
-import { existsSync } from 'fs'
 import { join } from 'path'
 import type { DiscordSettings, McpSettings, ConflictChoice, DownloadConflict, DownloadEntity, DownloadProgress, ServerSettings } from '../shared/types'
-import { checkAppUpdate, downloadAppUpdate, getAppUpdate, installAppUpdate, startAppUpdates } from './appUpdate'
 import { browserLogin, cancelBrowserLogin, extensionDir } from './browserLogin'
 import { busy } from './busy'
 import { listDownloadables, runDownloads } from './downloads'
 import { AuthError, checkAuth, login, logout } from './portal'
 import { takeScreenshots } from './screenshots'
-import { cancelServers, checkServers, linkServerScript, onServerEvent, realServerDir, rearmServers, rescanServers, serverBusy, serverDirProblem, serverState, startServers, updateServers, workDir } from './servers'
+import { cancelServers, checkServers, downloadDirProblem, linkServerScript, onServerEvent, realServerDir, rearmServers, rescanServers, serverBusy, serverDirProblem, serverState, startServers, updateServers } from './servers'
 import { getConfig, updateConfig } from './store'
 import { log, logFile } from './log'
 import { mcpCommand, mcpState, syncMcp } from './mcp/service'
@@ -61,6 +59,8 @@ handle('downloads:list', (entity: DownloadEntity) => {
 handle('downloads:pickDir', async () => {
   const res = await dialog.showOpenDialog(win!, { title: 'Download assets to', properties: ['openDirectory', 'createDirectory'], defaultPath: getConfig().downloadDir ?? app.getPath('downloads') })
   if (res.canceled || !res.filePaths[0]) return getConfig()
+  const problem = downloadDirProblem(res.filePaths[0], getConfig().servers.dirs)
+  if (problem) throw new Error(problem)
   return updateConfig((cfg) => (cfg.downloadDir = res.filePaths[0]))
 })
 handle('downloads:extract', (on: boolean) => updateConfig((cfg) => (cfg.downloadExtract = Boolean(on))))
@@ -74,6 +74,8 @@ handle('downloads:start', async (keys: string[]) => {
   if (serverBusy()) throw new Error(serversRunning)
   const { downloadDir, downloadExtract } = getConfig()
   if (!downloadDir) throw new Error('Pick a download folder first')
+  const overlap = downloadDirProblem(downloadDir, getConfig().servers.dirs)
+  if (overlap) throw new Error(overlap)
   busy.downloading = true
   busy.cancelDownloads = false
   try {
@@ -113,7 +115,7 @@ handle('servers:addDir', async () => {
   const res = await dialog.showOpenDialog(win!, { title: 'Add server folder', properties: ['openDirectory'] })
   if (res.canceled || !res.filePaths[0]) return getConfig()
   const dirs = getConfig().servers.dirs
-  const problem = serverDirProblem(res.filePaths[0], dirs)
+  const problem = serverDirProblem(res.filePaths[0], dirs) ?? downloadDirProblem(getConfig().downloadDir, [realServerDir(res.filePaths[0])])
   if (problem) throw new Error(problem)
   const cfg = updateConfig((c) => c.servers.dirs.push(realServerDir(res.filePaths[0])))
   await rescanServers()
@@ -127,35 +129,17 @@ handle('servers:removeDir', async (dir: string) => {
   return cfg
 })
 handle('servers:check', () => checkServers())
-handle('servers:update', async (paths: string[]) => {
+handle('servers:update', (paths: string[]) => {
   if (busy.downloading) throw new Error('Wait for the download to finish first.')
   if (!Array.isArray(paths)) throw new Error('Bad list')
   // Only scripts of the last scan, so the window can not name a folder elsewhere.
-  const rows = (serverState().scripts ?? []).filter((s) => paths.includes(s.path) && s.grantId !== null)
-  const open = rows.filter((s) => !s.escrowed)
-  if (open.length) {
-    const { response } = await dialog.showMessageBox(win!, {
-      type: 'warning',
-      buttons: ['Update', 'Cancel'],
-      defaultId: 1,
-      cancelId: 1,
-      title: 'Server scripts',
-      message: open.length === 1 ? `Replace ${open[0].name} with the portal version?` : `Replace ${open.length} scripts with the portal version?`,
-      detail: `${open.map((s) => s.name).join(', ')} ${open.length === 1 ? 'has' : 'have'} no .fxap file, so ${open.length === 1 ? 'it looks' : 'they look'} like open source copies. The portal version is the encrypted build.`
-    })
-    if (response !== 0) return { done: 0, failed: 0 }
-    // A download may have started while the dialog was open.
-    if (busy.downloading) throw new Error('Wait for the download to finish first.')
-  }
-  return updateServers(rows.map((s) => s.path))
+  return updateServers((serverState().scripts ?? []).filter((s) => paths.includes(s.path) && s.grantId !== null).map((s) => s.path))
 })
 handle('servers:cancel', () => cancelServers())
-handle('servers:settings', (patch: Partial<Pick<ServerSettings, 'auto' | 'interval' | 'backup' | 'keep'>>) => {
+handle('servers:settings', (patch: Partial<Pick<ServerSettings, 'auto' | 'interval'>>) => {
   const cfg = updateConfig((c) => {
     if (typeof patch.auto === 'boolean') c.servers.auto = patch.auto
-    if (typeof patch.backup === 'boolean') c.servers.backup = patch.backup
     if (intervals.includes(patch.interval as number)) c.servers.interval = patch.interval as number
-    if (Array.isArray(patch.keep)) c.servers.keep = [...new Set(patch.keep.map((p) => String(p).trim().replace(/\\/g, '/')).filter(Boolean))].slice(0, 50)
   })
   // Turning auto on checks in a few seconds; any other change keeps the plan.
   if (patch.auto !== undefined || patch.interval !== undefined) rearmServers(patch.auto ? 3000 : undefined)
@@ -170,14 +154,14 @@ handle('servers:link', async (path: string, grantId: number | null) => {
   })
   await linkServerScript(grantId)
 })
-handle('servers:openBackups', (server: string) => {
-  if (!getConfig().servers.dirs.includes(server)) throw new Error('Not one of your server folders')
-  const dir = join(workDir(server), 'backups')
-  if (!existsSync(dir)) throw new Error('No backups yet')
-  return shell.openPath(dir)
+handle('servers:openDownload', (path: string) => {
+  const folder = (serverState().scripts ?? []).find((s) => s.path === path)?.downloadedTo
+  if (!folder) throw new Error('Nothing downloaded for this script yet')
+  return shell.openPath(folder)
 })
 
 handle('log:open', () => shell.openPath(logFile))
+handle('app:version', () => app.getVersion())
 
 // ---------- MCP ----------
 
@@ -224,14 +208,6 @@ handle('discord:token', (value: string | null) => {
   return getConfig()
 })
 handle('discord:test', () => testDiscord())
-
-handle('appUpdate:get', () => getAppUpdate())
-handle('appUpdate:check', () => checkAppUpdate())
-handle('appUpdate:download', () => downloadAppUpdate())
-handle('appUpdate:install', () => {
-  if (busy.downloading || serverBusy()) throw new Error('Wait for the download or server update to finish before restarting.')
-  installAppUpdate()
-})
 
 const screenshots = process.argv.includes('--screenshots')
 const demo = screenshots || process.argv.includes('--demo')
@@ -286,7 +262,6 @@ if (headless) {
         setDownloadSink(sendDownload)
         onServerEvent(postServerEvent)
         sendDiscord()
-        startAppUpdates((state) => win?.webContents.send('appUpdate:state', state))
         startServers(
           (state) => win?.webContents.send('servers:state', state),
           (p) => win?.webContents.send('servers:progress', p),
