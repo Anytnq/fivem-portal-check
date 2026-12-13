@@ -24,3 +24,68 @@ jobs:
       - run: npm run typecheck
 
       - run: npm test
+
+  # The .deb for Linux servers, installed and run the way the systemd service runs it: no screen, key from a file.
+  linux-headless:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npx electron-builder --linux --publish never
+
+      - run: sudo apt-get install -y ./dist/FiveM-Portal-Check-*.deb
+
+      - name: Commands without a screen
+        env:
+          PORTAL_CHECK_KEY_FILE: ${{ runner.temp }}/key
+        run: |
+          unset DISPLAY WAYLAND_DISPLAY
+          head -c 48 /dev/urandom > "$PORTAL_CHECK_KEY_FILE"
+          chmod 600 "$PORTAL_CHECK_KEY_FILE"
+          run() { timeout 60 fivem-portal-check "$@" --demo; }
+          run help | grep -q 'without a screen'
+          run mcp-token | grep -q '^URL: http://127.0.0.1:'
+          echo 'ci-bot-token' | run discord-token | grep -q Saved
+          secrets="$HOME/.config/fivem-portal-push-demo/secrets.json"
+          grep -q '"botToken": "aes:' "$secrets"
+          if grep -q ci-bot-token "$secrets"; then echo 'token saved in plain text'; exit 1; fi
+          chmod 644 "$PORTAL_CHECK_KEY_FILE"
+          run logout 2>&1 | grep -q 'can be read by other users'
+
+      - name: Serve starts and the MCP server asks for the token
+        env:
+          PORTAL_CHECK_KEY_FILE: ${{ runner.temp }}/key
+        run: |
+          unset DISPLAY WAYLAND_DISPLAY
+          chmod 600 "$PORTAL_CHECK_KEY_FILE"
+          echo '{"mcp":{"enabled":true,"port":47899}}' > "$HOME/.config/fivem-portal-push-demo/config.json"
+          fivem-portal-check serve --demo > serve.log 2>&1 &
+          for i in $(seq 30); do grep -q 'MCP server on' serve.log && break; sleep 1; done
+          cat serve.log
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:47899/mcp)" = 401
+          token=$(fivem-portal-check mcp-token --demo | head -1)
+          curl -sf -X POST http://127.0.0.1:47899/mcp -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' | grep -q fivem-portal-check
+          # Both processes: the one started and the one it starts with the headless flag, as systemd stops them.
+          pkill -f 'fivem-portal-check .*serve' || true
+          while pgrep -f 'fivem-portal-check .*serve' > /dev/null; do sleep 1; done
+
+      # Needs the portal to answer a GitHub runner, so it only reports.
+      - name: Login link from the portal
+        continue-on-error: true
+        env:
+          PORTAL_CHECK_KEY_FILE: ${{ runner.temp }}/key
+        run: |
+          unset DISPLAY WAYLAND_DISPLAY
+          echo 'https://example.com/' | timeout 90 fivem-portal-check login --demo 2>&1 | sed -E 's/(sso|sig)=[^& ]+/\1=…/g' | tee login.log; echo "exit ${PIPESTATUS[1]}"
+          grep -q 'forum.cfx.re/session/sso_provider' login.log
+          grep -q 'not the portal.cfx.re/authenticate address' login.log

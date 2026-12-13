@@ -1,13 +1,18 @@
 import { app, BrowserWindow, session } from 'electron'
-import { createWriteStream } from 'fs'
+import { createWriteStream, existsSync, readFileSync, writeFileSync } from 'fs'
 import { rename, rm } from 'fs/promises'
+import { join } from 'path'
 import { Readable, Transform } from 'stream'
 import { pipeline } from 'stream/promises'
 import type { DownloadEntity, PortalAsset, PortalAssetDetail, PortalVersion } from '../shared/types'
+import { headless, seal, unseal } from './headless'
 import { log } from './log'
 
 const API = 'https://portal-api.cfx.re/v1/'
-const partition = 'persist:cfx'
+// Headless, Chromium would keep the cookies unencrypted on disk (no keyring on a server), so the session
+// lives in memory and is saved here with the service key instead.
+const partition = headless ? 'cfx' : 'persist:cfx'
+const jarFile = join(app.getPath('userData'), 'session.enc')
 
 export class AuthError extends Error {}
 
@@ -26,6 +31,39 @@ function cfxSession(): Electron.Session {
       .replace(/\s{2,}/g, ' ')
   )
   return ses
+}
+
+/** Headless only: loads the saved session, then saves it again on every change. Call once, before any portal request. */
+export async function openCookieJar(): Promise<void> {
+  const s = cfxSession()
+  if (existsSync(jarFile)) {
+    const cookies = JSON.parse(unseal(readFileSync(jarFile, 'utf8'))) as Electron.Cookie[]
+    for (const c of cookies) {
+      await s.cookies
+        .set({
+          url: `https://${(c.domain ?? '').replace(/^\./, '')}${c.path ?? '/'}`,
+          name: c.name,
+          value: c.value,
+          domain: c.hostOnly ? undefined : c.domain,
+          path: c.path,
+          secure: c.secure,
+          httpOnly: c.httpOnly,
+          expirationDate: c.expirationDate,
+          sameSite: c.sameSite
+        })
+        .catch((e) => log('auth', `cookie ${c.name} not restored: ${e instanceof Error ? e.message : String(e)}`))
+    }
+  }
+  let timer: NodeJS.Timeout | null = null
+  s.cookies.on('changed', () => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => void saveCookieJar(), 500)
+  })
+}
+
+export async function saveCookieJar(): Promise<void> {
+  const cookies = await cfxSession().cookies.get({})
+  writeFileSync(jarFile, seal(JSON.stringify(cookies)), { mode: 0o600 })
 }
 
 export function login(parent: BrowserWindow | null, interactive: boolean): Promise<boolean> {
@@ -85,10 +123,12 @@ export function login(parent: BrowserWindow | null, interactive: boolean): Promi
 
 export async function logout(): Promise<void> {
   await cfxSession().clearStorageData()
+  if (headless) await rm(jarFile, { force: true })
 }
 
 function hiddenWindow(): BrowserWindow {
-  return new BrowserWindow({ show: false, webPreferences: { session: cfxSession(), backgroundThrottling: false } })
+  // Headless, a normal window crashes Chromium; an offscreen one needs no display.
+  return new BrowserWindow({ show: false, webPreferences: { session: cfxSession(), backgroundThrottling: false, offscreen: headless } })
 }
 
 function isLoggedInPortalUrl(url: string): boolean {

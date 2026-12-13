@@ -62,6 +62,7 @@ The bar on the left has two pages: **Server** keeps the scripts in your server f
 
 - **Discord bot.** Posts new versions and finished updates to a channel and takes `/status`, `/check` and `/update` from your team. See [Discord bot](#discord-bot).
 - **AI tools (MCP).** A local MCP server lets Claude Code and other AI tools check and update your server scripts, download assets and look up portal versions. See [AI tools (MCP)](#ai-tools-mcp).
+- **Linux server.** A headless build runs as a systemd service on the server itself, with the login data encrypted. See [Linux server](#linux-server).
 - **Updates itself.** The installed app finds new releases of this repository, shows the notes and installs them. The portable exe links to the download page.
 - **Log in with the browser you already use.** No passwords and no copied cookies. See [Logging in](#logging-in).
 - **Clear errors.** Every step shows its own status, and everything goes to a log file you can open from the app.
@@ -72,6 +73,8 @@ The bar on the left has two pages: **Server** keeps the scripts in your server f
 2. Download **`FiveM-Portal-Check-Connector-x.y.z.zip`** from the same release and extract it.
 3. Open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick the extracted folder. The installed app also ships the extension; `...` → **Open browser extension folder** shows where.
 4. Start the app, click **Log in with browser**, then add your server folder on the **Server** page.
+
+For a Linux server without a screen, see [Linux server](#linux-server).
 
 The app opens the login page in your **default** browser, so install the extension there. Chromium browsers (Chrome, Edge, Brave, Opera) are supported.
 
@@ -193,6 +196,91 @@ Ask your AI assistant to look after the server: *"check the server scripts and u
 - Requests from a web page are refused (any request with an `Origin` header, and any host name other than `127.0.0.1` or `localhost`), so a site you open can not drive the app.
 - Checks, updates and downloads share their locks with the window: one at a time, and an automatic update waits for them. A tool only picks scripts from the last scan of your server folders.
 - An update replaces script folders on your server. Your AI client asks before it runs a tool, unless you allowed it to run them freely.
+
+## Linux server
+
+The Linux build runs on the server itself, without a screen: a systemd service does the automatic server updates, runs the Discord bot and the MCP server, and downloads assets when the bot or an AI tool asks. There is no window; you log in with a link from the command line and edit the settings in a file.
+
+**Login data is encrypted.** On a server there is no keychain, so the app keeps the portal session in memory and saves it to `session.enc`, and the bot and MCP tokens to `secrets.json`, all encrypted with AES-256-GCM. The key is a file only root can read. systemd hands it to the service as a [credential](https://systemd.io/CREDENTIALS/), so the service user can not read it outside the service. A key file that other users can read is refused.
+
+**Install** (Debian or Ubuntu, as root):
+
+```sh
+apt install ./FiveM-Portal-Check-x.y.z-amd64.deb   # from Releases; pulls in the libraries Chromium needs
+useradd --system --create-home --home-dir /var/lib/fivem-portal-check --shell /usr/sbin/nologin fivem-portal-check
+install -d -m 700 /etc/fivem-portal-check
+(umask 077; openssl rand -base64 48 > /etc/fivem-portal-check/key)
+```
+
+Give `fivem-portal-check` write access to your resources folder **and the folder it is in**, since backups go to `<resources>.portal-push` beside it (for example: add the user to the group that owns the server files, and make them group-writable).
+
+`/etc/systemd/system/fivem-portal-check.service`:
+
+```ini
+[Unit]
+Description=FiveM Portal Check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fivem-portal-check
+ExecStart=/usr/bin/fivem-portal-check serve
+LoadCredential=portal-check-key:/etc/fivem-portal-check/key
+UMask=0077
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Leave out `NoNewPrivileges=`: Chromium's sandbox needs it off.
+
+**Commands** run as the service user with the same key. This shell function does that (put it in root's `~/.bashrc`):
+
+```sh
+fpc() { systemd-run --quiet --pty --wait --collect --uid=fivem-portal-check \
+  -p LoadCredential=portal-check-key:/etc/fivem-portal-check/key /usr/bin/fivem-portal-check "$@"; }
+```
+
+| Command | What it does |
+| --- | --- |
+| `fpc login` | Prints a forum link. Open it in the browser on your own PC and log in; the browser then lands on `portal.cfx.re/authenticate?...`, which may show an error. Paste that whole address back; the server finishes the login. |
+| `fpc logout` | Forgets the portal session. |
+| `fpc discord-token` | Saves the bot token you paste; empty removes it. |
+| `fpc mcp-token` | Prints the MCP token and URL; `--rotate` makes a new one. Works while the service runs. |
+| `fpc help` | Lists the commands. |
+
+Every command but `mcp-token` needs the service stopped, so two processes never write the session at once:
+
+```sh
+systemctl stop fivem-portal-check
+fpc login
+fpc discord-token
+systemctl enable --now fivem-portal-check
+journalctl -u fivem-portal-check -f     # the log, also in ~/.config/fivem-portal-push/logs
+```
+
+**Settings** are in `/var/lib/fivem-portal-check/.config/fivem-portal-push/config.json`; restart the service after you change them. Only the keys you set are needed:
+
+```json
+{
+  "servers": { "dirs": ["/srv/fivem/server-data/resources"], "auto": true, "interval": 60, "backup": true, "keep": ["config.lua"] },
+  "downloadDir": "/srv/fivem/downloads",
+  "downloadExtract": true,
+  "discord": { "enabled": true, "channel": "813192868906532905", "roleId": "" },
+  "mcp": { "enabled": true, "port": 47823 }
+}
+```
+
+The MCP server listens on `127.0.0.1` of the server only. Reach it from your PC through SSH, then add it to Claude Code with the token from `fpc mcp-token`:
+
+```sh
+ssh -N -L 47823:127.0.0.1:47823 you@your-server
+claude mcp add --transport http --scope user portal-check http://127.0.0.1:47823/mcp --header "Authorization: Bearer <token>"
+```
+
+As on Windows, open copies and scripts matched only by name are never updated automatically; update them with `/update` in Discord or with an AI tool. The Linux build does not update itself: install the new `.deb` and restart the service.
 
 ## Logging in
 
