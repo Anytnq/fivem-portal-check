@@ -13,7 +13,7 @@
 <p align="center">
   <b>Keep the scripts in your FiveM server up to date from the Cfx.re Portal, and download your assets in bulk.</b><br>
   Outdated scripts found and updated on their own, granted and own assets downloaded and unpacked in one go.<br>
-  With a local MCP server for your AI assistant.
+  With a Discord bot for your team and a local MCP server for your AI assistant.
 </p>
 
 <p align="center">
@@ -21,6 +21,7 @@
   <a href="#features">Features</a> ·
   <a href="#server-updates">Server updates</a> ·
   <a href="#download-assets">Download assets</a> ·
+  <a href="#discord-bot">Discord bot</a> ·
   <a href="#ai-tools-mcp">AI tools (MCP)</a> ·
   <a href="#your-data">Your data</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -59,7 +60,8 @@ The bar on the left has two pages: **Server** keeps the scripts in your server f
   </tr>
 </table>
 
-- **AI tools (MCP).** A local MCP server lets Claude Code and other AI tools look up your portal assets and their versions and upgrade a version for GTA V Enhanced. See [AI tools (MCP)](#ai-tools-mcp).
+- **Discord bot.** Posts new versions and finished updates to a channel and takes `/status`, `/check` and `/update` from your team. See [Discord bot](#discord-bot).
+- **AI tools (MCP).** A local MCP server lets Claude Code and other AI tools check and update your server scripts, download assets and look up portal versions. See [AI tools (MCP)](#ai-tools-mcp).
 - **Updates itself.** The installed app finds new releases on GitHub, shows the notes and installs them. The portable exe links to the download page.
 - **Log in with the browser you already use.** No passwords and no copied cookies. See [Logging in](#logging-in).
 - **Clear errors.** Every step shows its own status, and everything goes to a log file you can open from the app.
@@ -79,7 +81,7 @@ The app opens the login page in your **default** browser, so install the extensi
   <img src="docs/screenshot-mcp.png" alt="Settings, AI tools (MCP): the server switch, its port and the Copy Claude Code command button" width="80%">
 </p>
 
-Ask your AI assistant about your portal assets: *"which versions of tgiann-hud can be upgraded for Enhanced? Upgrade the newest one"*. The app runs a [Model Context Protocol](https://modelcontextprotocol.io) server that Claude Code and other MCP clients with Streamable HTTP support can use while the app is open.
+Ask your AI assistant to look after the server: *"check the server scripts and update everything that is outdated except mdt"*, or *"download every granted asset that changed and replace the old folders"*. The app runs a [Model Context Protocol](https://modelcontextprotocol.io) server that Claude Code and other MCP clients with Streamable HTTP support can use while the app is open.
 
 **Set it up**
 
@@ -105,6 +107,15 @@ Ask your AI assistant about your portal assets: *"which versions of tgiann-hud c
 
 | Tool | What it does |
 | --- | --- |
+| `server_status` | The scripts in your server folders: installed and portal version, status, matched asset, open copies, whether a check or update runs, and the results of the last update. |
+| `check_server_scripts` | Starts a check, as **Check now** does. |
+| `update_server_scripts` | Starts an update of the named scripts, or of every outdated one. Open copies only with `include_open_copies`. |
+| `cancel_server_update` | Stops a running update after the script being installed. |
+| `link_server_script` | Links a script to a granted asset by hand, or back to automatic matching. |
+| `list_downloadable_assets` | The granted or own assets on the Download page, with the version a download fetches. |
+| `download_assets` | Starts a download into the folder set on the Download page; taken folder names are all skipped or all replaced. |
+| `download_status` | Each asset of that download with its status, and the result. |
+| `cancel_download` | Stops the running download after the current file. |
 | `find_portal_assets` | Your portal assets whose name contains a text. |
 | `portal_asset` | One asset with its versions: state, beta, the games it has downloads for (`gta5`, `gta5enhanced`), whether it can be upgraded for Enhanced, and why the portal refused a version. |
 | `upgrade_for_enhanced` | Asks the portal to convert a version for FiveM on GTA V Enhanced, as the portal's Upgrade button does. |
@@ -114,7 +125,31 @@ Ask your AI assistant about your portal assets: *"which versions of tgiann-hud c
 - The server is off until you switch it on, and listens on `127.0.0.1` only: other PCs can not reach it.
 - Every request needs the token from the copied command. It is made on this PC, stored encrypted with Windows DPAPI next to your other secrets, and never shown in the window. **New token** makes another one and the old one stops working.
 - Requests from a web page are refused (any request with an `Origin` header, and any host name other than `127.0.0.1` or `localhost`), so a site you open can not drive the app.
-- An upgrade changes a version on the portal. Your AI client asks before it runs a tool, unless you allowed it to run them freely.
+- Checks, updates and downloads share their locks with the window: one at a time, and an automatic update waits for them. A tool only picks scripts from the last scan of your server folders.
+- An update replaces script folders on your server. Your AI client asks before it runs a tool, unless you allowed it to run them freely.
+
+## Discord bot
+
+The bot posts to one channel of your Discord server while the app is open:
+
+- **Updates available:** after a check, the scripts that became outdated since the last post.
+- **Updated:** after every update run, from the app, the automatic run, an AI tool or Discord, each script with its old and new version, or the error.
+
+It also adds three slash commands to that server:
+
+| Command | Who | What it does |
+| --- | --- | --- |
+| `/status` | everyone | The outdated scripts and when the last check ran. |
+| `/check` | Manage Server, or the role set in Settings | Checks the portal now and answers with the result. |
+| `/update [script]` | Manage Server, or the role set in Settings | Updates the script (with autocomplete), or every outdated one. Open copies are never updated from Discord. |
+
+**Set it up**
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), make an application, open **Bot** and copy its token.
+2. Invite it with **OAuth2 → URL Generator**, scopes `bot` and `applications.commands`, permissions **Send Messages** and **Embed Links**.
+3. In the app, open **Settings → Discord bot**, paste the token, the channel ID and, if you like, the ID of the role that may run `/check` and `/update` (Developer Mode in Discord, right click, Copy ID), and switch it on. **Send test message** checks the channel.
+
+The token is stored encrypted with Windows DPAPI and never shown in the window. The bot needs no privileged intents and reads no messages; it only gets the commands sent to it.
 
 ## Logging in
 
@@ -165,14 +200,14 @@ The **Download** page in the left bar has two lists: **Granted to me** (assets y
 
 | What | Where |
 | --- | --- |
-| Settings: server folders and update options, the download folder, MCP server switch and port | `%APPDATA%/fivem-portal-push/config.json` |
-| MCP token, encrypted with Windows DPAPI | `%APPDATA%/fivem-portal-push/secrets.json` |
+| Settings: server folders and update options, the download folder, Discord channel and role, MCP server switch and port | `%APPDATA%/fivem-portal-push/config.json` |
+| MCP token and Discord bot token, encrypted with Windows DPAPI | `%APPDATA%/fivem-portal-push/secrets.json` |
 | Granted assets and their versions from the last server check, what the app installed where | `%APPDATA%/fivem-portal-push/server-updates.json` |
 | Backups of replaced script folders, downloads in progress | `<server folder>.portal-push` beside each server folder |
 | Log file | `%APPDATA%/fivem-portal-push/logs/portal-push.log` |
 | Portal session | the app's own browser profile in the same folder |
 
-Nothing is sent anywhere except to `portal-api.cfx.re`, `portal.cfx.re`, `forum.cfx.re` and GitHub (for app updates). During login the app listens on `127.0.0.1:47821` for a few minutes so the extension can hand over the code; with the MCP server switched on it also listens on `127.0.0.1:47823`. The log contains request paths and status codes, never cookie values or tokens.
+Nothing is sent anywhere except to `portal-api.cfx.re`, `portal.cfx.re`, `forum.cfx.re`, GitHub (for app updates) and, only when you switch the bot on, `discord.com` and `gateway.discord.gg`. During login the app listens on `127.0.0.1:47821` for a few minutes so the extension can hand over the code; with the MCP server switched on it also listens on `127.0.0.1:47823`. The log contains request paths and status codes, never cookie values or tokens.
 
 ## Development
 
@@ -180,7 +215,7 @@ Nothing is sent anywhere except to `portal-api.cfx.re`, `portal.cfx.re`, `forum.
 npm install
 npm run dev          # start the app with hot reload for the UI
 npm run typecheck
-npm test             # unit tests (vitest): MCP tools and the HTTP guard
+npm test             # unit tests (vitest): MCP tools, the HTTP guard and the Discord posts
 npm run build        # compile main, preload and renderer into out/
 npm run dist         # build the installer and portable exe into dist/
 npm run icons        # regenerate icons from build/icon.svg
@@ -193,7 +228,7 @@ Changes in `src/main` or `src/preload` need a restart of `npm run dev`.
 
 ```
 src/
-  main/        Electron main process: portal API, login, downloads, server updates
+  main/        Electron main process: portal API, login, downloads, server updates, Discord bot
     mcp/       the MCP server: tools, the app backend behind them, the local HTTP endpoint
   preload/     the window.api bridge
   renderer/    React UI (Tailwind v4, Radix, motion)

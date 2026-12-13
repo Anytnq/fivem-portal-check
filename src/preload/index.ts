@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { demoApi } from './demo'
-import type { AppConfig, McpSettings, McpState, AppUpdateState, ConflictChoice, DownloadConflict, DownloadEntity, DownloadProgress, DownloadResult, Downloadable, ServerProgress, ServerSettings, ServerState } from '../shared/types'
+import type { AppConfig, DiscordSettings, DiscordState, McpSettings, McpState, AppUpdateState, ConflictChoice, DownloadConflict, DownloadEntity, DownloadProgress, DownloadResult, Downloadable, ServerProgress, ServerSettings, ServerState } from '../shared/types'
 
 async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
   const res = await ipcRenderer.invoke(channel, ...args)
@@ -51,7 +51,12 @@ const api = {
   mcpState: () => call<McpState>('mcp:state'),
   setMcp: (patch: Partial<McpSettings>) => call<McpState>('mcp:set', patch),
   copyMcpCommand: () => call<void>('mcp:copyCommand'),
-  rotateMcpToken: () => call<void>('mcp:rotate')
+  rotateMcpToken: () => call<void>('mcp:rotate'),
+  discordState: () => call<DiscordState>('discord:state'),
+  setDiscord: (patch: Partial<DiscordSettings>) => call<AppConfig>('discord:set', patch),
+  setDiscordToken: (value: string | null) => call<AppConfig>('discord:token', value),
+  testDiscord: () => call<string>('discord:test'),
+  onDiscordState: (cb: (s: DiscordState) => void) => on('discord:state', cb)
 }
 
 export type Api = typeof api

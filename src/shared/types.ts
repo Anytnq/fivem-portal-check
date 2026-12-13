@@ -154,6 +154,36 @@ export interface PortalAssetDetail {
   versions: PortalVersion[]
 }
 
+/** What one script update did, for the Discord post and the MCP status. */
+export interface ServerUpdateResult {
+  path: string
+  name: string
+  ok: boolean
+  message: string
+}
+
+/** Who started a server update. */
+export type ServerUpdateSource = 'app' | 'auto' | 'mcp' | 'discord'
+
+/** Things the Discord bot posts about. */
+export type ServerEvent = { kind: 'outdated'; scripts: ServerScript[] } | { kind: 'updated'; source: ServerUpdateSource; results: ServerUpdateResult[] }
+
+/** A Discord bot that posts server updates to a channel and takes slash commands while the app is open. */
+export interface DiscordSettings {
+  enabled: boolean
+  /** Channel the bot posts to; its server is where the slash commands are added. */
+  channel: string
+  /** Role allowed to run /check and /update, besides members who can manage the server. Empty: only those. */
+  roleId: string
+}
+
+export interface DiscordState {
+  status: 'off' | 'connecting' | 'online' | 'error'
+  /** The bot's name once it is online. */
+  bot: string | null
+  error: string | null
+}
+
 /** The MCP server AI tools reach the app through, on this PC only. */
 export interface McpSettings {
   enabled: boolean
@@ -174,6 +204,9 @@ export interface AppConfig {
   downloadExtract: boolean
   servers: ServerSettings
   mcp: McpSettings
+  discord: DiscordSettings
+  /** Whether the Discord bot token is saved. The token never leaves the main process. */
+  discordToken: boolean
 }
 
 export type IgnoreSource = 'default' | 'global' | 'local'

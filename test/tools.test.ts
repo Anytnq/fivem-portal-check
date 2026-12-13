@@ -5,6 +5,15 @@ import { createMcpServer, type McpBackend } from '../src/main/mcp/tools'
 
 function fakeBackend(): McpBackend {
   return {
+    serverStatus: vi.fn(() => ({ scripts: [] })),
+    checkServers: vi.fn(() => 'Check started.'),
+    updateServers: vi.fn(() => ({ started: [], skipped: [] })),
+    cancelServerUpdate: vi.fn(() => 'No server update is running.'),
+    linkServerScript: vi.fn(async () => 'linked'),
+    listDownloadable: vi.fn(async () => []),
+    download: vi.fn(async () => ({ jobId: 'j' })),
+    downloadStatus: vi.fn(() => ({ status: 'done' })),
+    cancelDownload: vi.fn(() => 'No download is running.'),
     findAssets: vi.fn(async () => [{ id: 1, name: 'tgiann-hud' }]),
     asset: vi.fn(async (id) => ({ id, versions: [] })),
     upgrade: vi.fn(async () => {
@@ -27,9 +36,41 @@ describe('MCP tools', () => {
   it('lists every tool, read-only ones marked', async () => {
     const client = await connect(fakeBackend())
     const { tools } = await client.listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['find_portal_assets', 'portal_asset', 'upgrade_for_enhanced'])
+    expect(tools.map((t) => t.name).sort()).toEqual(
+      [
+        'cancel_download',
+        'cancel_server_update',
+        'check_server_scripts',
+        'download_assets',
+        'download_status',
+        'find_portal_assets',
+        'link_server_script',
+        'list_downloadable_assets',
+        'portal_asset',
+        'server_status',
+        'update_server_scripts',
+        'upgrade_for_enhanced'
+      ].sort()
+    )
+    expect(tools.find((t) => t.name === 'update_server_scripts')?.annotations?.destructiveHint).toBe(true)
     expect(tools.find((t) => t.name === 'portal_asset')?.annotations?.readOnlyHint).toBe(true)
     expect(tools.find((t) => t.name === 'upgrade_for_enhanced')?.annotations?.readOnlyHint).toBe(false)
+  })
+
+  it('updates every outdated script when no script is named, open copies only when asked', async () => {
+    const backend = fakeBackend()
+    const client = await connect(backend)
+    await client.callTool({ name: 'update_server_scripts', arguments: {} })
+    expect(backend.updateServers).toHaveBeenLastCalledWith('outdated', false)
+    await client.callTool({ name: 'update_server_scripts', arguments: { scripts: ['bodycam'], include_open_copies: true } })
+    expect(backend.updateServers).toHaveBeenLastCalledWith(['bodycam'], true)
+  })
+
+  it('downloads every updated granted asset by default and skips taken folders', async () => {
+    const backend = fakeBackend()
+    const client = await connect(backend)
+    await client.callTool({ name: 'download_assets', arguments: { list: 'granted' } })
+    expect(backend.download).toHaveBeenCalledWith('granted', 'updated', 'skip', undefined)
   })
 
   it('refuses a bad asset id before the backend sees it', async () => {

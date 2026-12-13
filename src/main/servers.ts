@@ -4,7 +4,7 @@ import { existsSync, realpathSync } from 'fs'
 import { copyFile, mkdir, readFile, readdir, rename, rm } from 'fs/promises'
 import { homedir } from 'os'
 import { basename, dirname, join, parse, relative, resolve } from 'path'
-import type { GrantChoice, PortalVersion, ServerProgress, ServerScript, ServerState } from '../shared/types'
+import type { GrantChoice, PortalVersion, ServerEvent, ServerProgress, ServerScript, ServerState, ServerUpdateResult, ServerUpdateSource } from '../shared/types'
 import { compareVersions, pickVersion } from '../shared/version'
 import { extractZip, isInside, pickPack, safeName } from './archive'
 import { compileRules, isExcluded } from './ignore'
@@ -65,6 +65,12 @@ let timer: NodeJS.Timeout | null = null
 let emitState: (s: ServerState) => void = () => undefined
 let emitProgress: (p: ServerProgress) => void = () => undefined
 let otherBusy: () => boolean = () => false
+let emitEvent: (e: ServerEvent) => void = () => undefined
+/** The results of the last update run, for server_status. */
+let lastResults: { source: ServerUpdateSource; at: string; results: ServerUpdateResult[] } | null = null
+/** path@version pairs already announced as outdated, so a check posts only what is new. */
+// ponytail: in memory, so a restart announces the open updates once more; persist it if that gets noisy.
+const announced = new Set<string>()
 /** Script path to the version id whose install failed. Automatic runs skip that pair, so a broken zip or a locked folder is not downloaded again every interval. */
 const failedInstalls = new Map<string, number>()
 
@@ -75,6 +81,37 @@ const comparable = (v: string | null): v is string => v !== null && /^v?\d+(\.\d
 const bare = (v: string): string => v.trim().replace(/^v/i, '')
 
 export const serverBusy = (): boolean => checking || updating
+
+export const lastServerResults = (): typeof lastResults => lastResults
+
+/** Who hears about new outdated scripts and finished updates (the Discord bot). */
+export function onServerEvent(cb: (e: ServerEvent) => void): void {
+  emitEvent = cb
+}
+
+/**
+ * Rows of the last scan for an update started outside the window: by folder name or path, or every outdated
+ * one the automatic run would take. Open copies (no .fxap) only when asked, since the portal gives the encrypted build.
+ */
+export function pickServerRows(targets: string[] | 'outdated', openCopies: boolean): { paths: string[]; skipped: { name: string; reason: string }[] } {
+  const rows = scripts ?? []
+  const skipped: { name: string; reason: string }[] = []
+  const picked: ServerScript[] = []
+  if (targets === 'outdated') picked.push(...rows.filter((s) => s.status === 'outdated'))
+  else
+    for (const t of targets) {
+      const found = rows.filter((s) => s.path === t || s.name.toLowerCase() === t.toLowerCase())
+      if (found.length === 1) picked.push(found[0])
+      else skipped.push({ name: t, reason: found.length ? `${found.length} scripts have this name; give the full path` : 'not in your server folders' })
+    }
+  const paths: string[] = []
+  for (const s of picked) {
+    if (s.grantId === null) skipped.push({ name: s.name, reason: 'not linked to a granted asset' })
+    else if (!s.escrowed && !openCopies) skipped.push({ name: s.name, reason: 'open copy (no .fxap), only updated when asked for' })
+    else paths.push(s.path)
+  }
+  return { paths, skipped }
+}
 
 export function serverState(): ServerState {
   return {
@@ -274,6 +311,9 @@ export async function checkServers(): Promise<void> {
     }
     saved.checkedAt = new Date().toISOString()
     log('servers', `checked ${local.length} scripts, ${matched.size} matched, ${reads} grants read`)
+    const fresh = scripts.filter((s) => s.status === 'outdated' && !announced.has(`${s.path}@${s.portalVersion}`))
+    for (const s of fresh) announced.add(`${s.path}@${s.portalVersion}`)
+    if (fresh.length) emitEvent({ kind: 'outdated', scripts: fresh })
   } catch (e) {
     lastError = e instanceof AuthError ? 'Log in to check the portal.' : errorText(e)
     throw e
@@ -395,7 +435,7 @@ async function install(row: ServerScript): Promise<string[]> {
 }
 
 /** Updates scripts one after another. A firewall refusal or a lost session stops the rest. */
-export async function updateServers(paths: string[]): Promise<{ done: number; failed: number }> {
+export async function updateServers(paths: string[], source: ServerUpdateSource = 'app'): Promise<{ done: number; failed: number; results: ServerUpdateResult[] }> {
   if (checking || updating) throw new Error('Server scripts are already being checked or updated.')
   updating = true
   cancelled = false
@@ -404,6 +444,7 @@ export async function updateServers(paths: string[]): Promise<{ done: number; fa
   let done = 0
   let failed = 0
   const handled = new Set<string>()
+  const results: ServerUpdateResult[] = []
   try {
     // Leftovers of a run that crashed or was stopped.
     for (const server of new Set((scripts ?? []).filter((s) => paths.includes(s.path)).map((s) => s.server))) await rm(join(workDir(server), 'tmp'), { recursive: true, force: true }).catch(() => undefined)
@@ -425,7 +466,9 @@ export async function updateServers(paths: string[]): Promise<{ done: number; fa
         for (const p of await install(row)) handled.add(p)
         failedInstalls.delete(path)
         done++
+        results.push({ path, name: row.name, ok: true, message: `${row.version ?? '?'} → ${saved.installed[path]?.version ?? latest?.version ?? '?'}` })
       } catch (e) {
+        results.push({ path, name: row.name, ok: false, message: errorText(e) })
         if (latest && !cancelled) failedInstalls.set(path, latest.id)
         failed++
         emitProgress({ path, status: 'error', message: errorText(e) })
@@ -442,8 +485,12 @@ export async function updateServers(paths: string[]): Promise<{ done: number; fa
     local = await scanLocal(getConfig().servers.dirs).catch(() => local)
     if (local) scripts = await build(local).catch(() => scripts)
     publish()
+    if (results.length) {
+      lastResults = { source, at: new Date().toISOString(), results }
+      emitEvent({ kind: 'updated', source, results })
+    }
   }
-  return { done, failed }
+  return { done, failed, results }
 }
 
 export function cancelServers(): void {
@@ -476,7 +523,7 @@ async function tick(): Promise<void> {
     )
     if (due.length) {
       log('servers', `automatic update of ${due.map((s) => s.name).join(', ')}`)
-      await updateServers(due.map((s) => s.path))
+      await updateServers(due.map((s) => s.path), 'auto')
     }
   } catch (e) {
     log('servers', `automatic run failed: ${errorText(e)}`)

@@ -7,18 +7,20 @@ import { readJsonFile, writeJsonFile } from './jsonFile'
 // (DPAPI on Windows); nothing is saved when encryption is not available.
 // The renderer only sees which ones are set.
 const file = join(app.getPath('userData'), 'secrets.json')
-type StoredName = 'mcpToken'
+type StoredName = 'mcpToken' | 'botToken'
 
 let data: Partial<Record<StoredName, string>> = readJsonFile(file) ?? {}
 
-function getSecret(name: StoredName): string | null {
+export const hasSecret = (name: StoredName): boolean => Boolean(data[name])
+
+export function getSecret(name: StoredName): string | null {
   const value = data[name]
   if (!value) return null
   if (value.startsWith('enc:')) return safeStorage.decryptString(Buffer.from(value.slice(4), 'base64'))
   return value.replace(/^plain:/, '')
 }
 
-function setSecret(name: StoredName, value: string | null): void {
+export function setSecret(name: StoredName, value: string | null): void {
   const clean = value?.trim()
   data = { ...data }
   if (!clean) delete data[name]

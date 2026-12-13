@@ -24,6 +24,8 @@ export async function takeScreenshots(win: BrowserWindow): Promise<void> {
   }
 
   const shot = async (name: string): Promise<void> => {
+    // A repaint first, or a dialog that just opened can be missing from the capture.
+    win.webContents.invalidate()
     await wait(700)
     const image = await win.webContents.capturePage()
     writeFileSync(join(out, name), image.toPNG())

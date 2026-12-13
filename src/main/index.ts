@@ -2,21 +2,22 @@ import './paths'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
-import type { McpSettings, ConflictChoice, DownloadConflict, DownloadEntity, DownloadProgress, ServerSettings } from '../shared/types'
+import type { DiscordSettings, McpSettings, ConflictChoice, DownloadConflict, DownloadEntity, DownloadProgress, ServerSettings } from '../shared/types'
 import { checkAppUpdate, downloadAppUpdate, getAppUpdate, installAppUpdate, startAppUpdates } from './appUpdate'
 import { browserLogin, cancelBrowserLogin, extensionDir } from './browserLogin'
 import { busy } from './busy'
 import { listDownloadables, runDownloads } from './downloads'
 import { AuthError, checkAuth, login, logout } from './portal'
 import { takeScreenshots } from './screenshots'
-import { cancelServers, checkServers, linkServerScript, realServerDir, rearmServers, rescanServers, serverBusy, serverDirProblem, serverState, startServers, updateServers, workDir } from './servers'
+import { cancelServers, checkServers, linkServerScript, onServerEvent, realServerDir, rearmServers, rescanServers, serverBusy, serverDirProblem, serverState, startServers, updateServers, workDir } from './servers'
 import { getConfig, updateConfig } from './store'
 import { log, logFile } from './log'
 import { mcpCommand, mcpState, syncMcp } from './mcp/service'
-import { mcpToken } from './secrets'
+import { mcpToken, setSecret } from './secrets'
+import { discordState, postServerEvent, snowflake, syncDiscord, testDiscord } from './discord'
+import { setDownloadSink } from './remote'
 
 let win: BrowserWindow | null = null
-let cancelDownloads = false
 
 function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Promise<R> | R): void {
   ipcMain.handle(channel, async (event, ...args) => {
@@ -72,10 +73,10 @@ handle('downloads:start', async (keys: string[]) => {
   const { downloadDir, downloadExtract } = getConfig()
   if (!downloadDir) throw new Error('Pick a download folder first')
   busy.downloading = true
-  cancelDownloads = false
+  busy.cancelDownloads = false
   try {
     log('download', `bulk ${keys.length} items -> ${downloadDir} extract=${downloadExtract}`)
-    return await runDownloads(keys, downloadDir, downloadExtract, sendDownload, () => cancelDownloads, askConflicts)
+    return await runDownloads(keys, downloadDir, downloadExtract, sendDownload, () => busy.cancelDownloads, askConflicts)
   } finally {
     busy.downloading = false
     answerConflicts = null
@@ -95,7 +96,7 @@ const answer = (choices: Record<string, ConflictChoice>): void => {
 }
 handle('downloads:resolve', (choices: Record<string, ConflictChoice>) => answer(choices && typeof choices === 'object' ? choices : {}))
 handle('downloads:cancel', () => {
-  cancelDownloads = true
+  busy.cancelDownloads = true
   // Cancelling while the list is open skips every taken name.
   answer({})
 })
@@ -195,6 +196,33 @@ handle('mcp:rotate', () => {
   clipboard.writeText(mcpCommand())
 })
 
+// ---------- Discord ----------
+
+const sendDiscord = (): void => {
+  syncDiscord((s) => win?.webContents.send('discord:state', s))
+}
+
+handle('discord:state', () => discordState())
+handle('discord:set', (patch: Partial<DiscordSettings>) => {
+  for (const key of ['channel', 'roleId'] as const) {
+    const v = patch[key]
+    if (v !== undefined && (typeof v !== 'string' || (v.trim() && !snowflake.test(v.trim())))) throw new Error(`${key === 'channel' ? 'The channel ID' : 'The role ID'} is a number like 813192868906532905. Turn on Developer Mode in Discord, then right click it and Copy ID.`)
+  }
+  const cfg = updateConfig((c) => {
+    if (patch.enabled !== undefined) c.discord.enabled = Boolean(patch.enabled)
+    if (patch.channel !== undefined) c.discord.channel = patch.channel.trim()
+    if (patch.roleId !== undefined) c.discord.roleId = patch.roleId.trim()
+  })
+  if (patch.enabled !== undefined || patch.channel !== undefined) sendDiscord()
+  return cfg
+})
+handle('discord:token', (value: string | null) => {
+  setSecret('botToken', typeof value === 'string' ? value : null)
+  sendDiscord()
+  return getConfig()
+})
+handle('discord:test', () => testDiscord())
+
 handle('appUpdate:get', () => getAppUpdate())
 handle('appUpdate:check', () => checkAppUpdate())
 handle('appUpdate:download', () => downloadAppUpdate())
@@ -242,6 +270,7 @@ if (!demo && !app.requestSingleInstanceLock()) {
     if (screenshots) {
       const target = win
       target.setAlwaysOnTop(true)
+      target.webContents.on('console-message', (e) => e.level === 'error' && console.error(`renderer: ${e.message}`))
       target.webContents.once('did-finish-load', () =>
         takeScreenshots(target)
           .catch((e) => console.error(e))
@@ -250,6 +279,9 @@ if (!demo && !app.requestSingleInstanceLock()) {
     } else if (!demo) {
       win.webContents.once('did-finish-load', () => {
         void syncMcp()
+        setDownloadSink(sendDownload)
+        onServerEvent(postServerEvent)
+        sendDiscord()
         startAppUpdates((state) => win?.webContents.send('appUpdate:state', state))
         startServers(
           (state) => win?.webContents.send('servers:state', state),

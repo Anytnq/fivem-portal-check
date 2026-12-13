@@ -1,4 +1,5 @@
-/** What runs right now: one bulk download at a time. */
+/** What runs right now, shared by the window, the MCP server and the Discord bot: one bulk download at a time. */
 export const busy = {
-  downloading: false
+  downloading: false,
+  cancelDownloads: false
 }

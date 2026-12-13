@@ -1,9 +1,19 @@
 import { log } from '../log'
 import { assetDetail, listAssets, upgradeVersion } from '../portal'
+import { cancelDownload, cancelServerUpdate, downloadableAssets, downloadStatus, linkServer, serverStatus, startDownload, startServerCheck, startServerUpdate } from '../remote'
 import type { McpBackend } from './tools'
 
 export function appBackend(): McpBackend {
   return {
+    serverStatus,
+    checkServers: startServerCheck,
+    updateServers: (targets, openCopies) => startServerUpdate(targets, openCopies, 'mcp'),
+    cancelServerUpdate,
+    linkServerScript: linkServer,
+    listDownloadable: downloadableAssets,
+    download: startDownload,
+    downloadStatus,
+    cancelDownload,
     findAssets: async (search) => (await listAssets(search)).map((a) => ({ id: a.id, name: a.name })),
 
     async asset(assetId) {

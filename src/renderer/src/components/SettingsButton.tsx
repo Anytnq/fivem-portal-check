@@ -2,7 +2,7 @@ import { faGear, faPlus, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useState, type ReactNode } from 'react'
-import type { AppConfig, AppUpdateState, McpState } from '../../../shared/types'
+import type { AppConfig, AppUpdateState, DiscordState, McpState } from '../../../shared/types'
 import { cn, errorMessage } from '@/lib'
 import { Button } from './ui/button'
 import { Group, Row } from './ui/group'
@@ -30,6 +30,56 @@ function TextRow({ label, value, placeholder, onSave }: { label: string; value: 
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        placeholder={placeholder}
+        spellCheck={false}
+        className={inputClass}
+      />
+    </Row>
+  )
+}
+
+function SecretRow({ label, saved, placeholder, onSave }: { label: string; saved: boolean; placeholder: string; onSave: (v: string | null) => Promise<void> }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const close = () => {
+    setEditing(false)
+    setDraft('')
+  }
+  const commit = async () => {
+    if (draft.trim()) await onSave(draft.trim())
+    close()
+  }
+
+  if (saved && !editing) {
+    return (
+      <Row>
+        <Label>{label}</Label>
+        <span className="flex-1 font-mono text-footnote text-label-2">••••••••••••</span>
+        <Button variant="plain" size="sm" onClick={() => setEditing(true)}>
+          Replace
+        </Button>
+        <Button variant="plain" size="sm" className="hover:text-red" onClick={() => onSave(null)}>
+          Remove
+        </Button>
+      </Row>
+    )
+  }
+  return (
+    <Row>
+      <Label>{label}</Label>
+      <input
+        type="password"
+        value={draft}
+        autoFocus={editing}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            close()
+          }
+        }}
         placeholder={placeholder}
         spellCheck={false}
         className={inputClass}
@@ -72,6 +122,60 @@ function PatternRows({ items, placeholder, addLabel, onSave }: { items: string[]
   )
 }
 
+/** The Discord bot: posts server updates to a channel and takes /status, /check and /update. The token never reaches this window. */
+function DiscordBot({ config, onConfig }: { config: AppConfig; onConfig: (c: AppConfig) => void }) {
+  const [state, setState] = useState<DiscordState | null>(null)
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => {
+    window.api.discordState().then(setState, () => undefined)
+    return window.api.onDiscordState(setState)
+  }, [])
+
+  const run = async (fn: () => Promise<AppConfig>) => {
+    setNote(null)
+    try {
+      onConfig(await fn())
+    } catch (e) {
+      setNote({ ok: false, text: errorMessage(e) })
+    }
+  }
+  const test = async () => {
+    setNote(null)
+    try {
+      setNote({ ok: true, text: await window.api.testDiscord() })
+    } catch (e) {
+      setNote({ ok: false, text: errorMessage(e) })
+    }
+  }
+  const { discord } = config
+  const line = !state || state.status === 'off' ? 'Off' : state.status === 'online' ? `Online as ${state.bot}` : (state.error ?? 'Connecting')
+
+  return (
+    <Group
+      header="Discord bot"
+      boxClassName="bg-elevated"
+      footer="Posts new versions and finished updates to the channel, and adds /status, /check and /update to its server while the app is open. /check and /update need Manage Server or the role below. Make a bot in the Discord Developer Portal and invite it with the bot and applications.commands scopes. The token is stored encrypted on this PC."
+    >
+      <Row>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body">Discord bot</span>
+          <span className={cn('block truncate text-caption', state?.status === 'error' ? 'text-red' : state?.status === 'online' ? 'text-accent' : 'text-label-2')}>{line}</span>
+        </span>
+        <Switch checked={discord.enabled} onCheckedChange={(v) => run(() => window.api.setDiscord({ enabled: v }))} label="Discord bot" />
+      </Row>
+      <SecretRow label="Bot token" saved={config.discordToken} placeholder="Paste the bot token" onSave={(v) => run(() => window.api.setDiscordToken(v))} />
+      <TextRow label="Channel ID" value={discord.channel} placeholder="Right click the channel, Copy Channel ID" onSave={(v) => run(() => window.api.setDiscord({ channel: v }))} />
+      <TextRow label="Role ID" value={discord.roleId} placeholder="Role that may run /check and /update (optional)" onSave={(v) => run(() => window.api.setDiscord({ roleId: v }))} />
+      <Row>
+        <Button variant="tinted" size="sm" disabled={!config.discordToken || !discord.channel} onClick={test}>
+          Send test message
+        </Button>
+        {note && <span className={cn('min-w-0 flex-1 text-footnote break-words', note.ok ? 'text-accent' : 'text-red')}>{note.text}</span>}
+      </Row>
+    </Group>
+  )
+}
+
 /** The MCP server AI tools (Claude Code and others) drive the app through. The token never reaches this window. */
 function AiTools({ config, onConfig }: { config: AppConfig; onConfig: (c: AppConfig) => void }) {
   const [state, setState] = useState<McpState | null>(null)
@@ -102,7 +206,7 @@ function AiTools({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
     <Group
       header="AI tools (MCP)"
       boxClassName="bg-elevated"
-      footer="Lets Claude Code and other MCP clients on this PC look up your portal assets and their versions and upgrade a version for GTA V Enhanced. Only this PC can connect, and only with the token inside the copied command."
+      footer="Lets Claude Code and other MCP clients on this PC check and update your server scripts, download assets, look up portal versions and upgrade a version for GTA V Enhanced, with the same locks and rules as the pages. Only this PC can connect, and only with the token inside the copied command."
     >
       <Row>
         <span className="min-w-0 flex-1">
@@ -202,7 +306,7 @@ export default function SettingsButton({ config, onConfig, appUpdate, onShowUpda
           <header className="flex items-center gap-3 border-b border-separator/60 px-5 py-3.5">
             <div className="min-w-0 flex-1">
               <Dialog.Title className="text-headline font-semibold">Settings</Dialog.Title>
-              <Dialog.Description className="truncate text-footnote text-label-2">Server updates, AI tools and the app.</Dialog.Description>
+              <Dialog.Description className="truncate text-footnote text-label-2">Server updates, Discord, AI tools and the app.</Dialog.Description>
             </div>
             <Dialog.Close asChild>
               <Button variant="prominent">Done</Button>
@@ -227,6 +331,8 @@ export default function SettingsButton({ config, onConfig, appUpdate, onShowUpda
                 </Row>
                 <PatternRows items={config.servers.keep} placeholder="Keep a file like config.lua or data/" addLabel="Add pattern" onSave={(keep) => run(() => window.api.setServerSettings({ keep }))} />
               </Group>
+
+              <DiscordBot config={config} onConfig={onConfig} />
 
               <AiTools config={config} onConfig={onConfig} />
 

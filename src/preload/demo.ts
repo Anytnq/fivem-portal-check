@@ -1,4 +1,4 @@
-import type { AppConfig, AppUpdateState, ConflictChoice, DownloadConflict, Downloadable, DownloadProgress, ServerProgress, ServerScript, ServerState } from '../shared/types'
+import type { AppConfig, DiscordState, AppUpdateState, ConflictChoice, DownloadConflict, Downloadable, DownloadProgress, ServerProgress, ServerScript, ServerState } from '../shared/types'
 import type { Api } from './index'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -11,8 +11,12 @@ const config: AppConfig = {
   downloadDir: 'D:\\FiveM\\downloads',
   downloadExtract: true,
   servers: { dirs: ['D:\\FXServer\\server-data\\resources'], auto: true, interval: 60, backup: true, keep: ['config.lua'], links: {} },
-  mcp: { enabled: true, port: 47823 }
+  mcp: { enabled: true, port: 47823 },
+  discord: { enabled: true, channel: '813192868906532905', roleId: '1133238864895550002' },
+  discordToken: true
 }
+
+const discord: DiscordState = { status: 'online', bot: 'Portal Check', error: null }
 
 const granted: Downloadable[] = (
   [
@@ -217,5 +221,16 @@ export const demoApi: Api = {
     return { running: config.mcp.enabled, url: `http://127.0.0.1:${config.mcp.port}/mcp`, error: null }
   },
   copyMcpCommand: async () => undefined,
-  rotateMcpToken: async () => undefined
+  rotateMcpToken: async () => undefined,
+  discordState: async () => discord,
+  setDiscord: async (patch) => {
+    config.discord = { ...config.discord, ...patch }
+    return { ...config }
+  },
+  setDiscordToken: async (value) => {
+    config.discordToken = Boolean(value)
+    return { ...config }
+  },
+  testDiscord: async () => 'Test message sent.',
+  onDiscordState: () => () => undefined
 }
