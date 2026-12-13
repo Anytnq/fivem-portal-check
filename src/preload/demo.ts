@@ -80,7 +80,7 @@ let cancelDownloadDemo = false
 const conflictListeners = new Set<(c: DownloadConflict[]) => void>()
 let answerDemo: ((choices: Record<string, ConflictChoice>) => void) | null = null
 
-let appUpdate: AppUpdateState = { status: 'latest', current: '1.2.0', version: null, notes: '', percent: 0, portable: false, error: null }
+let appUpdate: AppUpdateState = { status: 'latest', current: '2.0.0', version: null, notes: '', percent: 0, portable: false, error: null }
 const appUpdateListeners = new Set<(s: AppUpdateState) => void>()
 const setAppUpdate = (patch: Partial<AppUpdateState>) => {
   appUpdate = { ...appUpdate, ...patch }
@@ -96,7 +96,7 @@ export const demoApi: Api = {
   cancelBrowserLogin: async () => undefined,
   openExtensionFolder: async () => '',
   getAppUpdate: async () => appUpdate,
-  checkAppUpdate: async () => setAppUpdate({ status: 'available', version: '1.3.0', notes: 'New\n\n• Replace a version that is already on the portal\n• The role and package stay saved for each script' }),
+  checkAppUpdate: async () => setAppUpdate({ status: 'available', version: '2.1.0', notes: 'New\n\n• /update in Discord shows the outdated scripts first\n• download_assets can unzip into another folder' }),
   downloadAppUpdate: async () => {
     for (const percent of [12, 38, 64, 91]) {
       setAppUpdate({ status: 'downloading', percent })
@@ -104,7 +104,7 @@ export const demoApi: Api = {
     }
     setAppUpdate({ status: 'ready', percent: 100 })
   },
-  installAppUpdate: async () => setAppUpdate({ status: 'latest', current: '1.3.0', version: null, notes: '', percent: 0 }),
+  installAppUpdate: async () => setAppUpdate({ status: 'latest', current: '2.1.0', version: null, notes: '', percent: 0 }),
   onAppUpdate: (cb) => {
     appUpdateListeners.add(cb)
     return () => appUpdateListeners.delete(cb)
