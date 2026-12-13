@@ -2,6 +2,17 @@
 
 All notable changes to FiveM Portal Push. Versions follow [semantic versioning](https://semver.org/); the newest is on top.
 
+## [3.0.0](https://github.com/Anytnq/fivem-portal-check/compare/v2.1.0...v3.0.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* scripts are no longer replaced in the server; new versions are unpacked to <download folder>/server-updates/<asset>/<version> for the team to install. The backup and keep-files settings are gone. Discord /update is now /download. MCP update_server_scripts and cancel_server_update are now download_server_updates and cancel_server_download. The app no longer updates itself; installed 2.x apps do not find this version on their own.
+
+### New Features
+
+* download server updates instead of installing them; no self-update ([#8](https://github.com/Anytnq/fivem-portal-check/issues/8)) ([d48c576](https://github.com/Anytnq/fivem-portal-check/commit/d48c57670dc8bd026fef70b181aecca0986dd0e4))
+
 ## [2.1.0](https://github.com/Anytnq/fivem-portal-check/compare/v2.0.0...v2.1.0) (2026-12-13)
 
 
