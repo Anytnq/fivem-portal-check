@@ -2,6 +2,71 @@
 
 All notable changes to FiveM Portal Push. Versions follow [semantic versioning](https://semver.org/); the newest is on top.
 
+## [2.0.0](https://github.com/Anytnq/fivem-portal-check/compare/v1.11.0...v2.0.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename the app to FiveM Portal Check
+* remove the Push and Escrow pages; Server and Download are the app
+
+### New Features
+
+* ask once per batch which taken folders to replace or skip when unzipping downloads ([bc06d75](https://github.com/Anytnq/fivem-portal-check/commit/bc06d75c3e38132db9051651c207e538a6bf147e))
+* cancel a push until the upload is finished ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* changelog in the git commit body, and no push from a repo behind its remote ([#12](https://github.com/Anytnq/fivem-portal-check/issues/12)) ([29a7b89](https://github.com/Anytnq/fivem-portal-check/commit/29a7b89e655e9cd59b4feb22c8593332f302f1f3))
+* check GitHub for new releases and install them from an update screen ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* compare fxmanifest.lua with the zip for missing files, wrong upper or lower case and excluded files ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* create the portal asset of a script that has none with its first push ([7da1fda](https://github.com/Anytnq/fivem-portal-check/commit/7da1fdae0a2b2807dcb40eb7b0ea1a0ed71f19c7))
+* Discord bot and MCP tools for server updates and downloads ([f95daad](https://github.com/Anytnq/fivem-portal-check/commit/f95daad98b202a0963b9f2bf3c0cd5b38277d24e))
+* download versions and assets in bulk, escrow whole server folders, page-based layout ([48d9a63](https://github.com/Anytnq/fivem-portal-check/commit/48d9a63b8805a0ac402ff142f052a4b00c6cbbef))
+* keep server folders up to date with granted assets ([1248dcd](https://github.com/Anytnq/fivem-portal-check/commit/1248dcd1b1a3ea16c803e8a62312aa6aa469d61e))
+* MCP server so AI tools can list, plan and push scripts ([f16e5d4](https://github.com/Anytnq/fivem-portal-check/commit/f16e5d48d05a1219cb8e5aa020fdf857b8f3c9c8))
+* push an open source copy of every version to a second asset, and create that asset from the app ([9604595](https://github.com/Anytnq/fivem-portal-check/commit/960459523dcad1ece0d87c92fc8a95e9d249b26e))
+* push many scripts in one run with --batch &lt;jobs.json&gt; ([bc6ad7a](https://github.com/Anytnq/fivem-portal-check/commit/bc6ad7a012a572e492dfaefcc868900a52579acc))
+* remove the Push and Escrow pages; Server and Download are the app ([57c6c09](https://github.com/Anytnq/fivem-portal-check/commit/57c6c09d987b92f5573f4ee5b58d5bf926c05c82))
+* rename the app to FiveM Portal Check ([7135591](https://github.com/Anytnq/fivem-portal-check/commit/71355910ca239e2ab7e40b63885c82f0e58e029b))
+* replace a version that is already on the portal ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* save the role and package per script as soon as you pick them ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* scan files going into the zip for webhooks, tokens, API keys and database passwords, and block the push on a sure match ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* script tags - default In development and Discontinued, your own tags with colours, several per script, shown and filtered in the script list, Beta added by itself to beta versions; link_script takes tags over MCP ([a164199](https://github.com/Anytnq/fivem-portal-check/commit/a164199aa3c4b35dec2b6e31192d3417a6648a31))
+* set the build folders in Settings, with ui/app and web/app as new defaults ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* show the push history of each script ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+
+
+### Bug Fixes
+
+* a push saves the Discord tag for its own script, not as the default (the next script without a tag pinged the previous script's role) ([c8b6b76](https://github.com/Anytnq/fivem-portal-check/commit/c8b6b76daafa918388b4ce3e3bfe5aa2923b25d4))
+* a script at the top of its own git repo no longer shows as not in a repository ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* batch push follows each script's git commit and push setting ([8a58eb6](https://github.com/Anytnq/fivem-portal-check/commit/8a58eb680172ed614637e8511e90a71c82c12c69))
+* do not announce a replaced version unless a post switch is turned on ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* harden unzip ownership, escrow version replacement and folder checks ([a58fffa](https://github.com/Anytnq/fivem-portal-check/commit/a58fffaeb68ad41737bcba03ee66137713f335a8))
+* never auto-update name-only matches or replace unrelated bundled folders ([bc7903a](https://github.com/Anytnq/fivem-portal-check/commit/bc7903a6d3903eaed1bbec44f0f6eee32707749d))
+* only replace unzipped folders the same asset made, and retry portal lists on 500 ([031780f](https://github.com/Anytnq/fivem-portal-check/commit/031780f729a9649298334955185f356d38d39d98))
+* open the browser login tab in the window of the tab that started it ([7786ffa](https://github.com/Anytnq/fivem-portal-check/commit/7786ffa93a937dabf4b609aad4bc6f52e66513da))
+* run the secret check before pushing only the open source copy ([04dba9a](https://github.com/Anytnq/fivem-portal-check/commit/04dba9a3e37630082281dbf2d16c07f83cd53ab7))
+* save settings, secrets and history through a temporary file so a crash can not leave half a file ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* **security:** check paths and versions from the interface in the main process ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* **security:** login server only answers requests for 127.0.0.1, limits the body size, and the login window denies browser permissions ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* **security:** never run a repo's own git filters or hooks during status and diff ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* **security:** never zip more kinds of secret files such as .netrc, .pgpass, .docker, .kube and key stores ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* **security:** run the main window in a sandbox and stop it from navigating away from the app ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* **security:** start git from its absolute path so a git.exe inside a resource can not run ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* **security:** turn off the Electron switches that let other programs run code through the app, and encrypt the portal cookies ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* show server check progress, stop the 5 minute wait when auto update is turned on, and fix the filter tabs ([7744b25](https://github.com/Anytnq/fivem-portal-check/commit/7744b25902e98ff44dffbc0e47502cedc01b0af2))
+* show why the portal refused a version ([3722572](https://github.com/Anytnq/fivem-portal-check/commit/3722572c7b9fbb2090322d5fd73a1495884ca3d5))
+* skip .claude and CLAUDE.md in every zip by default ([73ae93b](https://github.com/Anytnq/fivem-portal-check/commit/73ae93b704ff5199fcf606bf588e899efe7472ad))
+* stop reading granted versions in the background and explain Cfx.re firewall blocks ([68c2fc0](https://github.com/Anytnq/fivem-portal-check/commit/68c2fc0625d54a1abe127ca4910b24019081a723))
+* the next version after a beta is the next beta (1.0.0-b11 -&gt; 1.0.0-b12), not a patch of the main version ([76168ea](https://github.com/Anytnq/fivem-portal-check/commit/76168ea97935a64fe1ff4522dc0f92614caaa557))
+* upload through the portal's new part-upload flow and clean up half-made versions after a failed push ([d653eeb](https://github.com/Anytnq/fivem-portal-check/commit/d653eeba35afd8e63e5099925c92e384f70d400b))
+
+
+### Performance
+
+* minify the interface code ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* read the zip tree of very large scripts faster ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+* scan many separate git repos in parallel ([69b3d1e](https://github.com/Anytnq/fivem-portal-check/commit/69b3d1e8fbcee8b03e3f35fcb6d826c6e050887a))
+
 ## [1.11.0](https://github.com/TGIANN/fivem-portal-push/compare/v1.10.1...v1.11.0) (2026-12-07)
 
 
