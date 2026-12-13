@@ -69,14 +69,15 @@ jobs:
           chmod 600 "$PORTAL_CHECK_KEY_FILE"
           echo '{"mcp":{"enabled":true,"port":47899}}' > "$HOME/.config/fivem-portal-push-demo/config.json"
           fivem-portal-check serve --demo > serve.log 2>&1 &
-          pid=$!
           for i in $(seq 30); do grep -q 'MCP server on' serve.log && break; sleep 1; done
           cat serve.log
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:47899/mcp)" = 401
           token=$(fivem-portal-check mcp-token --demo | head -1)
           curl -sf -X POST http://127.0.0.1:47899/mcp -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
             -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' | grep -q fivem-portal-check
-          kill $pid
+          # Both processes: the one started and the one it starts with the headless flag, as systemd stops them.
+          pkill -f 'fivem-portal-check serve' || true
+          while pgrep -f 'fivem-portal-check serve' > /dev/null; do sleep 1; done
 
       # Needs the portal to answer a GitHub runner, so it only reports.
       - name: Login link from the portal
