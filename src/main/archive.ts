@@ -1,14 +1,18 @@
 import { randomUUID } from 'crypto'
 import { createWriteStream } from 'fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'fs/promises'
-import { dirname, join, resolve } from 'path'
+import { dirname, isAbsolute, join, relative, resolve } from 'path'
 import type { Readable } from 'stream'
 import { pipeline } from 'stream/promises'
 import yauzl from 'yauzl'
 import type { PortalPack } from '../shared/types'
-import { isInside } from './bundle'
 
 /** The FiveM pack of a version: one for both games first, then GTA V. */
+export function isInside(parent: string, child: string): boolean {
+  const rel = relative(parent, child)
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+}
+
 export function pickPack(packs: PortalPack[] | undefined): PortalPack | null {
   const list = packs ?? []
   return list.find((p) => p.game === '') ?? list.find((p) => p.game === 'gta5') ?? list[0] ?? null

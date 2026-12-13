@@ -304,79 +304,7 @@ export async function fetchToFile(url: string, file: string, onProgress: (receiv
   return received
 }
 
-export function deleteVersion(id: number, versionId: number): Promise<unknown> {
-  return request('DELETE', `assets/${id}/versions/${versionId}`)
-}
-
 /** Asks the portal to convert a version for GTA V Enhanced, as its Upgrade button does. */
 export function upgradeVersion(id: number, versionId: number): Promise<unknown> {
   return request('POST', `assets/${id}/versions/${versionId}/upgrade`, { target: 'gta5enhanced' })
-}
-
-interface ReUploadResponse {
-  asset_id: number
-  version_id: number
-  errors: unknown
-}
-
-// The upload flow of the portal website since 1 Dec 2026: re-upload makes the version, upload hands out presigned
-// part links, the parts go straight to storage, finalize joins them. The old upload-chunk endpoint is refused at the edge.
-export async function startUpload(
-  id: number,
-  name: string,
-  meta: { version: string; changelog: string; beta: boolean }
-): Promise<{ assetId: number; versionId: number }> {
-  const res = await request<ReUploadResponse>('POST', `assets/${id}/re-upload`, {
-    name,
-    original_file_name: name,
-    release_candidate: meta.beta,
-    version: meta.version,
-    changelog: meta.changelog
-  })
-  if (res.errors) throw new Error(`Portal rejected the upload: ${JSON.stringify(res.errors)}`)
-  return { assetId: res.asset_id, versionId: res.version_id }
-}
-
-/** A new asset, made the way the website's Create asset does it: with its first version, which then uploads like any other. */
-export async function createAsset(name: string, fileName: string, meta: { version: string; beta: boolean }): Promise<{ assetId: number; versionId: number }> {
-  const res = await request<ReUploadResponse>('POST', 'me/assets', {
-    name,
-    original_file_name: fileName,
-    release_candidate: meta.beta,
-    version: meta.version
-  })
-  if (res.errors) throw new Error(`Portal rejected the new asset: ${JSON.stringify(res.errors)}`)
-  if (!res.asset_id || !res.version_id) throw new Error('The portal did not create the asset')
-  return { assetId: res.asset_id, versionId: res.version_id }
-}
-
-export interface UploadPart {
-  part_number: number
-  /** Exclusive end, as the website reads it with File.slice(start, end). */
-  byte_range_start: number
-  byte_range_end: number
-  url: string
-}
-
-export async function beginUpload(id: number, versionId: number, size: number): Promise<UploadPart[]> {
-  const res = await request<{ parts?: UploadPart[] }>('POST', `assets/${id}/versions/${versionId}/upload`, { size })
-  if (!res.parts?.length) throw new Error('The portal returned no upload links')
-  return res.parts
-}
-
-/** A bare PUT like the website's XHR: no cookies, no extra headers, or the presigned signature no longer matches. */
-export async function uploadPart(part: UploadPart, data: Buffer): Promise<{ part_number: number; etag: string }> {
-  const started = Date.now()
-  const res = await fetch(part.url, { method: 'PUT', body: new Uint8Array(data), credentials: 'omit' })
-  log('api', `PUT part ${part.part_number} to ${new URL(part.url).host} -> ${res.status} (${Date.now() - started} ms)`)
-  const etag = res.headers.get('etag')
-  if (!res.ok || !etag) {
-    const text = (await res.text()).replace(/\s+/g, ' ').slice(0, 300)
-    throw new Error(`Uploading part ${part.part_number} failed (HTTP ${res.status})${etag ? '' : ', no ETag'}: ${text || 'empty response'}`)
-  }
-  return { part_number: part.part_number, etag }
-}
-
-export function finalizeUpload(id: number, versionId: number, parts: { part_number: number; etag: string }[]): Promise<unknown> {
-  return request('POST', `assets/${id}/versions/${versionId}/upload/finalize`, { uploaded_parts: parts })
 }

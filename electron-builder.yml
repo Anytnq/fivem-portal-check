@@ -1,5 +1,5 @@
-appId: com.fivem.portalpush
-productName: FiveM Portal Push
+appId: com.fivem.portalcheck
+productName: FiveM Portal Check
 directories:
   output: dist
 files:
@@ -10,8 +10,8 @@ extraResources:
     to: extension
 publish:
   provider: github
-  owner: TGIANN
-  repo: fivem-portal-push
+  owner: Anytnq
+  repo: fivem-portal-check
 electronFuses:
   runAsNode: false
   enableCookieEncryption: true
@@ -27,6 +27,6 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-  artifactName: FiveM-Portal-Push-Setup-${version}.${ext}
+  artifactName: FiveM-Portal-Check-Setup-${version}.${ext}
 portable:
-  artifactName: FiveM-Portal-Push-${version}-portable.${ext}
+  artifactName: FiveM-Portal-Check-${version}-portable.${ext}

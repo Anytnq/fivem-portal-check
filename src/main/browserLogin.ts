@@ -33,7 +33,7 @@ const copyRow = (value: string): string =>
 const favicon = 'data:image/svg+xml,' + encodeURIComponent(logoSvg)
 
 function page(): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><title>FiveM Portal Push login</title><link rel="icon" href="${favicon}"><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>FiveM Portal Check login</title><link rel="icon" href="${favicon}"><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font:15px/1.45 Inter,'Segoe UI',system-ui,sans-serif}
 .card{width:460px;padding:28px;border-radius:14px;background:#1c1c1e}
 h1{margin:0 0 6px;font-size:20px;font-weight:600}p{margin:0;color:rgba(235,235,245,.6)}
@@ -45,7 +45,7 @@ code{flex:1;min-width:0;color:#fff;font:12px Consolas,monospace;word-break:break
 .copy:hover{background:rgba(120,120,128,.5)}.copy:active{transform:scale(.97)}.copy.done{background:#36ff9f;color:#333}
 .copy:focus-visible{outline:2px solid #36ff9f;outline-offset:2px}
 #help{display:none}
-</style></head><body><div class="card"><h1 id="title">Connecting to FiveM Portal Push</h1><p id="text">Waiting for the browser extension</p>
+</style></head><body><div class="card"><h1 id="title">Connecting to FiveM Portal Check</h1><p id="text">Waiting for the browser extension</p>
 <div id="help"><ol>
 <li>Open the extensions page in a new tab:${copyRow('chrome://extensions')}${copyRow('edge://extensions')}</li>
 <li>Turn on <b>Developer mode</b></li>
@@ -55,7 +55,7 @@ code{flex:1;min-width:0;color:#fff;font:12px Consolas,monospace;word-break:break
 const title=document.getElementById('title'),text=document.getElementById('text'),help=document.getElementById('help');
 window.addEventListener('portal-push',e=>{const d=e.detail;title.textContent=d.state==='done'?'Connected':d.state==='error'?'Login failed':'Logging in';if(d.state==='done'){const dot=document.createElement('span');dot.className='dot';title.prepend(dot);}text.textContent=d.text;text.className=d.state==='error'?'err':'';});
 document.addEventListener('click',async e=>{const b=e.target.closest('.copy');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent='Copy';b.classList.remove('done');},1500);}catch{b.textContent='Select and copy';}});
-setTimeout(()=>{if(document.documentElement.dataset.ext)return;title.textContent='Install the browser extension';text.textContent='FiveM Portal Push uses a small extension to reuse this browser\\'s Cfx.re login. Set it up once:';help.style.display='block';},2500);
+setTimeout(()=>{if(document.documentElement.dataset.ext)return;title.textContent='Install the browser extension';text.textContent='FiveM Portal Check uses a small extension to reuse this browser\\'s Cfx.re login. Set it up once:';help.style.display='block';},2500);
 </script></body></html>`
 }
 

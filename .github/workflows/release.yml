@@ -80,16 +80,16 @@ jobs:
 
       - name: Zip browser extension
         shell: pwsh
-        run: Compress-Archive -Path extension/* -DestinationPath "dist/FiveM-Portal-Push-Connector-${{ steps.version.outputs.value }}.zip"
+        run: Compress-Archive -Path extension/* -DestinationPath "dist/FiveM-Portal-Check-Connector-${{ steps.version.outputs.value }}.zip"
 
       - name: Upload to release
         shell: bash
         run: |
           gh release upload "$TAG" \
-            dist/FiveM-Portal-Push-Setup-*.exe \
-            dist/FiveM-Portal-Push-Setup-*.exe.blockmap \
-            dist/FiveM-Portal-Push-*-portable.exe \
-            dist/FiveM-Portal-Push-Connector-*.zip \
+            dist/FiveM-Portal-Check-Setup-*.exe \
+            dist/FiveM-Portal-Check-Setup-*.exe.blockmap \
+            dist/FiveM-Portal-Check-*-portable.exe \
+            dist/FiveM-Portal-Check-Connector-*.zip \
             --clobber
           # Last, so the app never sees an update whose installer is not there yet.
           gh release upload "$TAG" dist/latest.yml --clobber

@@ -17,10 +17,6 @@ export function isAuthError(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as { auth?: boolean }).auth === true
 }
 
-export function normalizeName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
 export function timeAgo(iso: string): string {
   const s = (Date.now() - Date.parse(iso)) / 1000
   if (s < 60) return 'just now'
@@ -35,8 +31,4 @@ export function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`
-}
+export const percent = (progress: number | undefined): string => (progress === undefined ? '' : `${Math.round(progress * 100)}%`)

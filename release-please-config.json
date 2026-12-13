@@ -16,7 +16,7 @@
   ],
   "packages": {
     ".": {
-      "package-name": "fivem-portal-push"
+      "package-name": "fivem-portal-check"
     }
   }
 }

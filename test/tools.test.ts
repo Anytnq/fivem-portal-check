@@ -5,21 +5,20 @@ import { createMcpServer, type McpBackend } from '../src/main/mcp/tools'
 
 function fakeBackend(): McpBackend {
   return {
-    listScripts: vi.fn(async () => [{ name: 'tgiann-hud', version: '2.3.0' }]),
-    scriptDetails: vi.fn(async (s) => ({ name: s })),
+    serverStatus: vi.fn(() => ({ scripts: [] })),
+    checkServers: vi.fn(() => 'Check started.'),
+    updateServers: vi.fn(() => ({ started: [], skipped: [] })),
+    cancelServerUpdate: vi.fn(() => 'No server update is running.'),
+    linkServerScript: vi.fn(async () => 'linked'),
+    listDownloadable: vi.fn(async () => []),
+    download: vi.fn(async () => ({ jobId: 'j' })),
+    downloadStatus: vi.fn(() => ({ status: 'done' })),
+    cancelDownload: vi.fn(() => 'No download is running.'),
     findAssets: vi.fn(async () => [{ id: 1, name: 'tgiann-hud' }]),
     asset: vi.fn(async (id) => ({ id, versions: [] })),
-    link: vi.fn(async (s, p) => ({ script: s, ...p })),
-    tebexPackages: vi.fn(async () => []),
-    planPush: vi.fn(async (s, o) => ({ script: s, ...o, problems: [] })),
-    startPush: vi.fn(async () => {
-      throw new Error('A push or encryption is already running in the app.')
-    }),
-    pushStatus: vi.fn(() => ({ id: 'abc', status: 'running' })),
-    cancelPush: vi.fn(() => 'Nothing is uploading.'),
-    pushOpenSource: vi.fn(async () => ({ jobId: 'x' })),
-    postUpdate: vi.fn(async () => 'Posted'),
-    upgrade: vi.fn(async () => ({ versionId: 5 }))
+    upgrade: vi.fn(async () => {
+      throw new Error('No version of this asset can be upgraded for Enhanced.')
+    })
   }
 }
 
@@ -38,48 +37,54 @@ describe('MCP tools', () => {
     const client = await connect(fakeBackend())
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['cancel_push', 'find_portal_assets', 'link_script', 'list_scripts', 'plan_push', 'portal_asset', 'post_update', 'push_open_source_copy', 'push_script', 'push_status', 'script_details', 'tebex_packages', 'upgrade_for_enhanced'].sort()
+      [
+        'cancel_download',
+        'cancel_server_update',
+        'check_server_scripts',
+        'download_assets',
+        'download_status',
+        'find_portal_assets',
+        'link_server_script',
+        'list_downloadable_assets',
+        'portal_asset',
+        'server_status',
+        'update_server_scripts',
+        'upgrade_for_enhanced'
+      ].sort()
     )
-    expect(tools.find((t) => t.name === 'plan_push')?.annotations?.readOnlyHint).toBe(true)
-    expect(tools.find((t) => t.name === 'push_script')?.annotations?.destructiveHint).toBe(true)
+    expect(tools.find((t) => t.name === 'update_server_scripts')?.annotations?.destructiveHint).toBe(true)
+    expect(tools.find((t) => t.name === 'portal_asset')?.annotations?.readOnlyHint).toBe(true)
+    expect(tools.find((t) => t.name === 'upgrade_for_enhanced')?.annotations?.readOnlyHint).toBe(false)
   })
 
-  it('passes push options to the backend in its own names', async () => {
+  it('updates every outdated script when no script is named, open copies only when asked', async () => {
     const backend = fakeBackend()
     const client = await connect(backend)
-    const r = await client.callTool({ name: 'plan_push', arguments: { script: 'tgiann-hud', version: '2.3.1', notes: '- Fix', open_source: false, create_asset: undefined } })
-    expect(r.isError).toBeFalsy()
-    expect(backend.planPush).toHaveBeenCalledWith('tgiann-hud', { version: '2.3.1', notes: '- Fix', changelog: undefined, createAsset: undefined, openSource: false, git: undefined, replace: undefined })
-    expect(JSON.parse(text(r)).version).toBe('2.3.1')
+    await client.callTool({ name: 'update_server_scripts', arguments: {} })
+    expect(backend.updateServers).toHaveBeenLastCalledWith('outdated', false)
+    await client.callTool({ name: 'update_server_scripts', arguments: { scripts: ['bodycam'], include_open_copies: true } })
+    expect(backend.updateServers).toHaveBeenLastCalledWith(['bodycam'], true)
   })
 
-  it('refuses a bad version before the backend sees it', async () => {
+  it('downloads every updated granted asset by default and skips taken folders', async () => {
     const backend = fakeBackend()
     const client = await connect(backend)
-    const r = await client.callTool({ name: 'push_script', arguments: { script: 'tgiann-hud', version: 'latest' } })
+    await client.callTool({ name: 'download_assets', arguments: { list: 'granted' } })
+    expect(backend.download).toHaveBeenCalledWith('granted', 'updated', 'skip', undefined)
+  })
+
+  it('refuses a bad asset id before the backend sees it', async () => {
+    const backend = fakeBackend()
+    const client = await connect(backend)
+    const r = await client.callTool({ name: 'portal_asset', arguments: { asset_id: -3 } })
     expect(r.isError).toBe(true)
-    expect(backend.startPush).not.toHaveBeenCalled()
+    expect(backend.asset).not.toHaveBeenCalled()
   })
 
   it('returns backend errors as tool errors', async () => {
     const client = await connect(fakeBackend())
-    const r = await client.callTool({ name: 'push_script', arguments: { script: 'tgiann-hud' } })
+    const r = await client.callTool({ name: 'upgrade_for_enhanced', arguments: { asset_id: 7 } })
     expect(r.isError).toBe(true)
-    expect(text(r)).toMatch(/already running/)
-  })
-
-  it('passes null to remove a link and leaves out fields not given', async () => {
-    const backend = fakeBackend()
-    const client = await connect(backend)
-    await client.callTool({ name: 'link_script', arguments: { script: 'tgiann-hud', open_source_asset_id: null } })
-    expect(backend.link).toHaveBeenCalledWith('tgiann-hud', { assetId: undefined, openSourceAssetId: null, tebexPackageId: undefined, roleId: undefined })
-  })
-
-  it('refuses a role that is not an id, here or everyone', async () => {
-    const backend = fakeBackend()
-    const client = await connect(backend)
-    const r = await client.callTool({ name: 'link_script', arguments: { script: 'tgiann-hud', role_id: '@admins' } })
-    expect(r.isError).toBe(true)
-    expect(backend.link).not.toHaveBeenCalled()
+    expect(text(r)).toMatch(/can be upgraded/)
   })
 })

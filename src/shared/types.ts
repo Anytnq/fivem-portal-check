@@ -1,12 +1,3 @@
-export interface ScriptInfo {
-  name: string
-  path: string
-  root: string
-  version: string | null
-  gitRoot: string | null
-  dirty: boolean
-}
-
 export interface PortalAsset {
   id: number
   name: string
@@ -88,36 +79,7 @@ export interface DownloadProgress {
   version?: string
 }
 
-export interface EncryptRun {
-  at: string
-  ok: boolean
-  message: string
-  /** The portal version the run uploaded, and where; only that version is replaced by the next run. */
-  version?: string
-  assetId?: number
-  versionId?: number
-}
-
 /** A folder of scripts sent through the portal for encryption, then unpacked into another folder. */
-export interface EncryptJob {
-  id: string
-  source: string
-  target: string
-  assetId: number | null
-  assetName: string | null
-  lastRun: EncryptRun | null
-}
-
-export type EncryptStepId = 'scan' | 'zip' | 'versions' | 'upload' | 'process' | 'download' | 'extract'
-
-export interface EncryptProgress {
-  jobId: string
-  step: EncryptStepId
-  status: PushStepStatus
-  message?: string
-  progress?: number
-}
-
 /** Keeping the scripts in a FiveM server folder up to date with the assets granted to you. */
 export interface ServerSettings {
   /** Server folders; every folder with an fxmanifest.lua under them is a script. */
@@ -192,19 +154,35 @@ export interface PortalAssetDetail {
   versions: PortalVersion[]
 }
 
-export interface AssetMapping {
-  assetId: number
-  assetName: string
+/** What one script update did, for the Discord post and the MCP status. */
+export interface ServerUpdateResult {
+  path: string
+  name: string
+  ok: boolean
+  message: string
 }
 
-export interface LastPush {
-  version: string
-  commit: string | null
-  at: string
+/** Who started a server update. */
+export type ServerUpdateSource = 'app' | 'auto' | 'mcp' | 'discord'
+
+/** Things the Discord bot posts about. */
+export type ServerEvent = { kind: 'outdated'; scripts: ServerScript[] } | { kind: 'updated'; source: ServerUpdateSource; results: ServerUpdateResult[] }
+
+/** A Discord bot that posts server updates to a channel and takes slash commands while the app is open. */
+export interface DiscordSettings {
+  enabled: boolean
+  /** Channel the bot posts to; its server is where the slash commands are added. */
+  channel: string
+  /** Role allowed to run /check and /update, besides members who can manage the server. Empty: only those. */
+  roleId: string
 }
 
-export type DiscordMode = 'webhook' | 'bot'
-export type SecretName = 'apiKey' | 'botToken' | 'webhookUrl'
+export interface DiscordState {
+  status: 'off' | 'connecting' | 'online' | 'error'
+  /** The bot's name once it is online. */
+  bot: string | null
+  error: string | null
+}
 
 /** The MCP server AI tools reach the app through, on this PC only. */
 export interface McpSettings {
@@ -218,91 +196,17 @@ export interface McpState {
   error: string | null
 }
 
-export interface UpdateSettings {
-  apiDefault: boolean
-  discordDefault: boolean
-  apiUrl: string
-  tebexToken: string
-  discordMode: DiscordMode
-  discordChannel: string
-  /** A role ID, or "here" / "everyone" when those are allowed below. */
-  roleId: string | null
-  allowHere: boolean
-  allowEveryone: boolean
-  /** The update API posts the Discord announcement itself (GET /roles, POST /<id>/announce). */
-  apiAnnounces: boolean
-}
-
-export interface TebexPackage {
-  id: number
-  name: string
-}
-
-export interface DiscordRole {
-  id: string
-  name: string
-  color: number
-}
-
-export interface UpdateImage {
-  path: string
-  name: string
-  size: number
-  thumb: string
-}
-
-export interface UpdatePost {
-  api: boolean
-  discord: boolean
-  package: TebexPackage | null
-  roleId: string | null
-  /** Ask the update API to post the Discord announcement after the images. */
-  apiAnnounce: boolean
-  notes: string
-  changedFiles: string
-  images: string[]
-}
-
-export type UpdateTarget = 'api' | 'discord' | 'tebex'
-
 /** A label the user puts on scripts (In development, Discontinued...). */
-export interface ScriptTag {
-  id: string
-  name: string
-  /** #rrggbb */
-  color: string
-}
-
 export interface AppConfig {
-  roots: string[]
-  mappings: Record<string, AssetMapping>
-  /** The second asset of a script that gets an open source copy of every push. */
-  openMappings: Record<string, AssetMapping>
-  lastPush: Record<string, LastPush>
-  git: Record<string, boolean>
-  gitDefault: boolean
-  zipIgnore: string[]
-  packages: Record<string, TebexPackage>
-  /** The tag picked for each script. null means "No tag"; a script without an entry starts with update.roleId. */
-  roles: Record<string, string | null>
-  /** The user's tag list, in the order it is shown. */
-  tags: ScriptTag[]
-  /** Tag ids per script name. */
-  scriptTags: Record<string, string[]>
-  /** Findings of the secret check the user marked as fine, per script. */
-  secretAllow: Record<string, string[]>
-  /** Folders that show as one line in the changelog, relative to the script. */
-  buildDirs: string[]
-  update: UpdateSettings
-  encryptJobs: EncryptJob[]
   /** Where bulk downloads go. */
   downloadDir: string | null
   /** Unpack bulk downloads into folders instead of keeping the zips. */
   downloadExtract: boolean
   servers: ServerSettings
   mcp: McpSettings
-  /** Which secrets are saved. The values never leave the main process. */
-  secrets: Record<SecretName, boolean>
+  discord: DiscordSettings
+  /** Whether the Discord bot token is saved. The token never leaves the main process. */
+  discordToken: boolean
 }
 
 export type IgnoreSource = 'default' | 'global' | 'local'
@@ -312,117 +216,9 @@ export interface IgnoreRule {
   source: IgnoreSource
 }
 
-export interface ZipEntry {
-  path: string
-  name: string
-  depth: number
-  dir: boolean
-  size: number
-  files: number
-  excludedBy: IgnoreRule | null
-  scanned: boolean
-}
-
-export interface BundleSpec {
-  source: string
-  target: string | null
-}
-
-export interface BundleItem extends BundleSpec {
-  path: string
-  name: string
-  dir: boolean
-  files: number
-  size: number
-  error: string | null
-}
-
-export interface ZipTree {
-  rules: IgnoreRule[]
-  entries: ZipEntry[]
-  includedFiles: number
-  includedSize: number
-  extras: BundleItem[]
-}
-
 export type AuthState = 'unknown' | 'checking' | 'loggedIn' | 'loggedOut'
 
-export interface PushRequest {
-  scriptPath: string
-  /** null: the push creates a new portal asset named assetName. */
-  assetId: number | null
-  assetName: string
-  version: string
-  changelog: string
-  git: boolean
-  update: UpdatePost | null
-  /** Delete the portal version with this number first, then upload under the same number. */
-  replace: boolean
-  /** Also upload an open source copy to this asset, or to a new asset with this name. */
-  open: AssetMapping | { create: string } | null
-}
-
 /** Only the open source copy, of the version in fxmanifest.lua. */
-export interface OpenPushRequest {
-  scriptPath: string
-  /** The escrow asset, to take the changelog of the same version from. */
-  assetId: number | null
-  open: AssetMapping | { create: string }
-}
-
-export type PushStepId = 'manifest' | 'zip' | 'versions' | 'upload' | 'process' | 'open' | 'update' | 'git'
-export type PushStepStatus = 'pending' | 'running' | 'done' | 'skipped' | 'error'
-
-export interface PushProgress {
-  step: PushStepId
-  status: PushStepStatus
-  message?: string
-  progress?: number
-}
-
-export interface PushResult {
-  ok: boolean
-  error?: string
-}
-
-export interface SecretFinding {
-  /** False for extra content, which .portalignore of the script does not cover. */
-  own: boolean
-  id: string
-  file: string
-  line: number
-  kind: string
-  /** A format that can only be a secret. These stop the push until allowed. */
-  sure: boolean
-  /** Masked. The real value never leaves the main process. */
-  preview: string
-  allowed: boolean
-}
-
-export interface ManifestIssue {
-  directive: string
-  entry: string
-  problem: string
-}
-
-export interface ScriptChecks {
-  secrets: SecretFinding[]
-  manifest: ManifestIssue[]
-  scanned: number
-}
-
-export interface PushRecord {
-  at: string
-  version: string
-  assetName: string
-  files: number
-  size: number
-  seconds: number
-  replaced: boolean
-  outcome: 'live' | 'failed' | 'cancelled'
-  message: string | null
-}
-
 export type AppUpdateStatus = 'unsupported' | 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error'
 
 export interface AppUpdateState {
@@ -433,9 +229,4 @@ export interface AppUpdateState {
   percent: number
   portable: boolean
   error: string | null
-}
-
-export interface ChangedFile {
-  status: 'added' | 'modified' | 'deleted' | 'renamed'
-  file: string
 }

@@ -2,13 +2,10 @@ import { faGear, faPlus, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useEffect, useState, type ReactNode } from 'react'
-import { defaultBuildDirs } from '../../../shared/buildDirs'
-import { updateApiDocsUrl } from '../../../shared/links'
-import type { AppConfig, AppUpdateState, DiscordMode, McpState, SecretName, UpdateSettings, UpdateTarget } from '../../../shared/types'
+import type { AppConfig, AppUpdateState, DiscordState, McpState } from '../../../shared/types'
 import { cn, errorMessage } from '@/lib'
 import { Button } from './ui/button'
 import { Group, Row } from './ui/group'
-import { Segmented } from './ui/segmented'
 import { Switch } from './ui/switch'
 import { Tooltip } from './ui/tooltip'
 
@@ -91,26 +88,6 @@ function SecretRow({ label, saved, placeholder, onSave }: { label: string; saved
   )
 }
 
-function TestRow({ target, ready }: { target: UpdateTarget; ready: boolean }) {
-  const [state, setState] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false })
-  const run = async () => {
-    setState({ busy: true })
-    try {
-      setState({ busy: false, ok: true, text: await window.api.checkUpdateTarget(target) })
-    } catch (e) {
-      setState({ busy: false, ok: false, text: errorMessage(e) })
-    }
-  }
-  return (
-    <Row>
-      <Button variant="tinted" size="sm" busy={state.busy} disabled={!ready} onClick={run}>
-        Test connection
-      </Button>
-      {state.text && <span className={cn('min-w-0 flex-1 text-footnote break-words', state.ok ? 'text-accent' : 'text-red')}>{state.text}</span>}
-    </Row>
-  )
-}
-
 /** A list of paths or patterns as chips, with an input to add one. */
 function PatternRows({ items, placeholder, addLabel, onSave }: { items: string[]; placeholder: string; addLabel: string; onSave: (items: string[]) => void }) {
   const [draft, setDraft] = useState('')
@@ -145,21 +122,56 @@ function PatternRows({ items, placeholder, addLabel, onSave }: { items: string[]
   )
 }
 
-function BuildFolders({ dirs, onSave }: { dirs: string[]; onSave: (dirs: string[]) => void }) {
-  const isDefault = dirs.length === defaultBuildDirs.length && dirs.every((d, i) => d === defaultBuildDirs[i])
+/** The Discord bot: posts server updates to a channel and takes /status, /check and /update. The token never reaches this window. */
+function DiscordBot({ config, onConfig }: { config: AppConfig; onConfig: (c: AppConfig) => void }) {
+  const [state, setState] = useState<DiscordState | null>(null)
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => {
+    window.api.discordState().then(setState, () => undefined)
+    return window.api.onDiscordState(setState)
+  }, [])
+
+  const run = async (fn: () => Promise<AppConfig>) => {
+    setNote(null)
+    try {
+      onConfig(await fn())
+    } catch (e) {
+      setNote({ ok: false, text: errorMessage(e) })
+    }
+  }
+  const test = async () => {
+    setNote(null)
+    try {
+      setNote({ ok: true, text: await window.api.testDiscord() })
+    } catch (e) {
+      setNote({ ok: false, text: errorMessage(e) })
+    }
+  }
+  const { discord } = config
+  const line = !state || state.status === 'off' ? 'Off' : state.status === 'online' ? `Online as ${state.bot}` : (state.error ?? 'Connecting')
 
   return (
     <Group
-      header="Build folders"
+      header="Discord bot"
       boxClassName="bg-elevated"
-      aside={
-        <Button variant="plain" size="sm" disabled={isDefault} onClick={() => onSave(defaultBuildDirs)}>
-          Reset
-        </Button>
-      }
-      footer="Paths from the script folder. A change inside one of these is a single line in the changelog, telling buyers to replace the whole folder."
+      footer="Posts new versions and finished updates to the channel, and adds /status, /check and /update to its server while the app is open. /check and /update need Manage Server or the role below. Make a bot in the Discord Developer Portal and invite it with the bot and applications.commands scopes. The token is stored encrypted on this PC."
     >
-      <PatternRows items={dirs} placeholder="Add a folder like web/app" addLabel="Add folder" onSave={onSave} />
+      <Row>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body">Discord bot</span>
+          <span className={cn('block truncate text-caption', state?.status === 'error' ? 'text-red' : state?.status === 'online' ? 'text-accent' : 'text-label-2')}>{line}</span>
+        </span>
+        <Switch checked={discord.enabled} onCheckedChange={(v) => run(() => window.api.setDiscord({ enabled: v }))} label="Discord bot" />
+      </Row>
+      <SecretRow label="Bot token" saved={config.discordToken} placeholder="Paste the bot token" onSave={(v) => run(() => window.api.setDiscordToken(v))} />
+      <TextRow label="Channel ID" value={discord.channel} placeholder="Right click the channel, Copy Channel ID" onSave={(v) => run(() => window.api.setDiscord({ channel: v }))} />
+      <TextRow label="Role ID" value={discord.roleId} placeholder="Role that may run /check and /update (optional)" onSave={(v) => run(() => window.api.setDiscord({ roleId: v }))} />
+      <Row>
+        <Button variant="tinted" size="sm" disabled={!config.discordToken || !discord.channel} onClick={test}>
+          Send test message
+        </Button>
+        {note && <span className={cn('min-w-0 flex-1 text-footnote break-words', note.ok ? 'text-accent' : 'text-red')}>{note.text}</span>}
+      </Row>
     </Group>
   )
 }
@@ -194,7 +206,7 @@ function AiTools({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
     <Group
       header="AI tools (MCP)"
       boxClassName="bg-elevated"
-      footer="Lets Claude Code and other MCP clients on this PC list your scripts, link assets, plan and run pushes and post updates, with the same defaults and checks as the Push page. Only this PC can connect, and only with the token inside the copied command."
+      footer="Lets Claude Code and other MCP clients on this PC check and update your server scripts, download assets, look up portal versions and upgrade a version for GTA V Enhanced, with the same locks and rules as the pages. Only this PC can connect, and only with the token inside the copied command."
     >
       <Row>
         <span className="min-w-0 flex-1">
@@ -264,8 +276,6 @@ interface SettingsProps {
 
 export default function SettingsButton({ config, onConfig, appUpdate, onShowUpdate, trigger }: SettingsProps) {
   const [error, setError] = useState<string | null>(null)
-  const update = config?.update
-  const secrets = config?.secrets
 
   const run = async (fn: () => Promise<AppConfig>) => {
     setError(null)
@@ -275,10 +285,6 @@ export default function SettingsButton({ config, onConfig, appUpdate, onShowUpda
       setError(errorMessage(e))
     }
   }
-  const setUpdate = (patch: Partial<UpdateSettings>) => run(() => window.api.setUpdateSettings(patch))
-  const setSecret = (name: SecretName) => (value: string | null) => run(() => window.api.setSecret(name, value))
-
-  const discordReady = update?.discordMode === 'bot' ? Boolean(secrets?.botToken && update.discordChannel) : Boolean(secrets?.webhookUrl)
 
   return (
     <Dialog.Root onOpenChange={() => setError(null)}>
@@ -300,119 +306,16 @@ export default function SettingsButton({ config, onConfig, appUpdate, onShowUpda
           <header className="flex items-center gap-3 border-b border-separator/60 px-5 py-3.5">
             <div className="min-w-0 flex-1">
               <Dialog.Title className="text-headline font-semibold">Settings</Dialog.Title>
-              <Dialog.Description className="truncate text-footnote text-label-2">Defaults and connections used for every script.</Dialog.Description>
+              <Dialog.Description className="truncate text-footnote text-label-2">Server updates, Discord, AI tools and the app.</Dialog.Description>
             </div>
             <Dialog.Close asChild>
               <Button variant="prominent">Done</Button>
             </Dialog.Close>
           </header>
 
-          {config && update && secrets && (
+          {config && (
             <div className="flex min-h-0 flex-col gap-7 overflow-y-auto px-5 pt-5 pb-6">
               {error && <p className="rounded-[10px] bg-red/15 px-4 py-2.5 text-footnote text-red">{error}</p>}
-
-              <Group header="GitHub" boxClassName="bg-elevated" footer="The starting state of the GitHub switch on every script. Changing it also resets the choice saved for single scripts.">
-                <Row>
-                  <span className="text-body">Commit and push after upload</span>
-                  <span className="ml-auto">
-                    <Switch checked={config.gitDefault} onCheckedChange={(value) => run(() => window.api.setGitDefault(value))} label="Commit and push after upload by default" />
-                  </span>
-                </Row>
-              </Group>
-
-              <Group header="Update post" boxClassName="bg-elevated" footer="The starting state of the update switches on every script. Each one needs its connection below. @here and @everyone can be picked as the tag only while they are allowed here, for the app's own Discord post and for the site's.">
-                <Row>
-                  <span className="text-body">Post to the update API</span>
-                  <span className="ml-auto">
-                    <Switch checked={update.apiDefault} onCheckedChange={(v) => setUpdate({ apiDefault: v })} label="Post to the update API by default" />
-                  </span>
-                </Row>
-                <Row>
-                  <span className="text-body">Post to Discord</span>
-                  <span className="ml-auto">
-                    <Switch checked={update.discordDefault} onCheckedChange={(v) => setUpdate({ discordDefault: v })} label="Post to Discord by default" />
-                  </span>
-                </Row>
-                <Row>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body">Allow @here</span>
-                    <span className="block text-caption text-label-2">Pings every online member of the server</span>
-                  </span>
-                  <Switch checked={update.allowHere} onCheckedChange={(v) => setUpdate({ allowHere: v })} label="Allow @here" />
-                </Row>
-                <Row>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body">Allow @everyone</span>
-                    <span className="block text-caption text-label-2">Pings every member of the server</span>
-                  </span>
-                  <Switch checked={update.allowEveryone} onCheckedChange={(v) => setUpdate({ allowEveryone: v })} label="Allow @everyone" />
-                </Row>
-              </Group>
-
-              <Group
-                header="Update API"
-                boxClassName="bg-elevated"
-                footer={
-                  <>
-                    Your own site's endpoint. The key is sent as a Bearer token and stored encrypted on this PC. What your API receives and must answer is in the{' '}
-                    <a href={updateApiDocsUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                      Update API docs
-                    </a>
-                    .
-                  </>
-                }
-              >
-                <TextRow label="URL" value={update.apiUrl} placeholder="https://example.com/api/updates" onSave={(v) => setUpdate({ apiUrl: v })} />
-                <SecretRow label="Key" saved={secrets.apiKey} placeholder="Paste the API key" onSave={setSecret('apiKey')} />
-                <Row>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-body">Site posts the Discord announcement</span>
-                    <span className="block text-caption text-label-2">Roles come from the site, and the app's own Discord post is skipped</span>
-                  </span>
-                  <Switch checked={update.apiAnnounces} onCheckedChange={(v) => setUpdate({ apiAnnounces: v })} label="Site posts the Discord announcement" />
-                </Row>
-                <TestRow target="api" ready={Boolean(update.apiUrl && secrets.apiKey)} />
-              </Group>
-
-              <Group
-                header="Discord"
-                boxClassName="bg-elevated"
-                footer={
-                  update.discordMode === 'bot'
-                    ? 'The bot needs to see the channel and send messages there. It also lists the server roles you can tag.'
-                    : 'A webhook only posts. To tag a role, paste its ID on the script, or use a bot to pick from the role list.'
-                }
-              >
-                <Row>
-                  <Label>Send with</Label>
-                  <div className="flex-1">
-                    <Segmented<DiscordMode>
-                      value={update.discordMode}
-                      onChange={(v) => setUpdate({ discordMode: v })}
-                      options={[
-                        { value: 'webhook', label: 'Webhook' },
-                        { value: 'bot', label: 'Bot' }
-                      ]}
-                    />
-                  </div>
-                </Row>
-                {update.discordMode === 'webhook' ? (
-                  <SecretRow label="Webhook URL" saved={secrets.webhookUrl} placeholder="https://discord.com/api/webhooks/..." onSave={setSecret('webhookUrl')} />
-                ) : (
-                  <>
-                    <SecretRow label="Bot token" saved={secrets.botToken} placeholder="Paste the bot token" onSave={setSecret('botToken')} />
-                    <TextRow label="Channel ID" value={update.discordChannel} placeholder="Right click the channel, Copy Channel ID" onSave={(v) => setUpdate({ discordChannel: v })} />
-                  </>
-                )}
-                <TestRow key={update.discordMode} target="discord" ready={discordReady} />
-              </Group>
-
-              <Group header="Tebex" boxClassName="bg-elevated" footer="The public token from your Tebex panel, Integrations, Headless API. It is used to pick the package name for updates.">
-                <TextRow label="Public key" value={update.tebexToken} placeholder="Tebex public token" onSave={(v) => setUpdate({ tebexToken: v })} />
-                <TestRow target="tebex" ready={Boolean(update.tebexToken)} />
-              </Group>
-
-              <BuildFolders dirs={config.buildDirs} onSave={(dirs) => run(() => window.api.setBuildDirs(dirs))} />
 
               <Group
                 header="Server updates"
@@ -428,6 +331,8 @@ export default function SettingsButton({ config, onConfig, appUpdate, onShowUpda
                 </Row>
                 <PatternRows items={config.servers.keep} placeholder="Keep a file like config.lua or data/" addLabel="Add pattern" onSave={(keep) => run(() => window.api.setServerSettings({ keep }))} />
               </Group>
+
+              <DiscordBot config={config} onConfig={onConfig} />
 
               <AiTools config={config} onConfig={onConfig} />
 

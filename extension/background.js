@@ -43,7 +43,7 @@ async function askUser() {
 async function appRequest(path, body) {
   const res = await fetch(`${APP}${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined)
   const data = await res.json().catch(() => ({}))
-  if (!res.ok || data.ok === false) throw new Error(data.error ?? `FiveM Portal Push answered ${res.status}`)
+  if (!res.ok || data.ok === false) throw new Error(data.error ?? `FiveM Portal Check answered ${res.status}`)
   return data
 }
 

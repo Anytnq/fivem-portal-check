@@ -1,18 +1,17 @@
 import { app, safeStorage } from 'electron'
 import { randomBytes } from 'crypto'
 import { join } from 'path'
-import type { SecretName } from '../shared/types'
 import { readJsonFile, writeJsonFile } from './jsonFile'
 
 // Tokens and keys live apart from config.json, encrypted with the OS keychain
 // (DPAPI on Windows); nothing is saved when encryption is not available.
 // The renderer only sees which ones are set.
 const file = join(app.getPath('userData'), 'secrets.json')
-const names: SecretName[] = ['apiKey', 'botToken', 'webhookUrl']
-
-type StoredName = SecretName | 'mcpToken'
+type StoredName = 'mcpToken' | 'botToken'
 
 let data: Partial<Record<StoredName, string>> = readJsonFile(file) ?? {}
+
+export const hasSecret = (name: StoredName): boolean => Boolean(data[name])
 
 export function getSecret(name: StoredName): string | null {
   const value = data[name]
@@ -39,6 +38,3 @@ export function mcpToken(rotate = false): string {
   return token
 }
 
-export function secretFlags(): Record<SecretName, boolean> {
-  return Object.fromEntries(names.map((n) => [n, Boolean(data[n])])) as Record<SecretName, boolean>
-}
