@@ -30,3 +30,13 @@ nsis:
   artifactName: FiveM-Portal-Check-Setup-${version}.${ext}
 portable:
   artifactName: FiveM-Portal-Check-${version}-portable.${ext}
+# Linux is the headless server build: `fivem-portal-check serve` under systemd, see the README.
+# The .deb pulls in the libraries Chromium needs and sets up its sandbox.
+linux:
+  icon: build/icon.png
+  category: Utility
+  maintainer: Anytnq
+  target:
+    - deb
+deb:
+  artifactName: FiveM-Portal-Check-${version}-${arch}.${ext}

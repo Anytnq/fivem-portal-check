@@ -16,6 +16,8 @@ import { mcpCommand, mcpState, syncMcp } from './mcp/service'
 import { mcpToken, setSecret } from './secrets'
 import { discordState, postServerEvent, snowflake, syncDiscord, testDiscord } from './discord'
 import { setDownloadSink } from './remote'
+import { headless } from './headless'
+import { runCli } from './cli'
 
 let win: BrowserWindow | null = null
 
@@ -239,7 +241,9 @@ if (screenshots) {
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 }
 
-if (!demo && !app.requestSingleInstanceLock()) {
+if (headless) {
+  runCli()
+} else if (!demo && !app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {

@@ -32,11 +32,14 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  windows:
+  build:
     needs: release-please
     # A release made with the workflow token starts no other workflow, so the build is a job of this one.
     if: always() && (needs.release-please.outputs.released == 'true' || github.event_name != 'push')
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ needs.release-please.outputs.tag || github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -76,13 +79,19 @@ jobs:
       - run: npm run build
 
       - name: Package
-        run: npx electron-builder --win --publish never
+        run: npx electron-builder ${{ runner.os == 'Windows' && '--win' || '--linux' }} --publish never
+
+      - name: Upload Linux package
+        if: runner.os == 'Linux'
+        run: gh release upload "$TAG" dist/FiveM-Portal-Check-*.deb --clobber
 
       - name: Zip browser extension
+        if: runner.os == 'Windows'
         shell: pwsh
         run: Compress-Archive -Path extension/* -DestinationPath "dist/FiveM-Portal-Check-Connector-${{ steps.version.outputs.value }}.zip"
 
       - name: Upload to release
+        if: runner.os == 'Windows'
         shell: bash
         run: |
           gh release upload "$TAG" \
