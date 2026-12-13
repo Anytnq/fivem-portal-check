@@ -76,8 +76,8 @@ jobs:
           curl -sf -X POST http://127.0.0.1:47899/mcp -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
             -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' | grep -q fivem-portal-check
           # Both processes: the one started and the one it starts with the headless flag, as systemd stops them.
-          pkill -f 'fivem-portal-check serve' || true
-          while pgrep -f 'fivem-portal-check serve' > /dev/null; do sleep 1; done
+          pkill -f 'fivem-portal-check .*serve' || true
+          while pgrep -f 'fivem-portal-check .*serve' > /dev/null; do sleep 1; done
 
       # Needs the portal to answer a GitHub runner, so it only reports.
       - name: Login link from the portal
@@ -86,8 +86,6 @@ jobs:
           PORTAL_CHECK_KEY_FILE: ${{ runner.temp }}/key
         run: |
           unset DISPLAY WAYLAND_DISPLAY
-          pgrep -af 'Portal Check' || true
-          ls -la "$HOME/.config/fivem-portal-push-demo/" | grep -i singleton || true
           echo 'https://example.com/' | timeout 90 fivem-portal-check login --demo 2>&1 | sed -E 's/(sso|sig)=[^& ]+/\1=…/g' | tee login.log
           grep -q 'forum.cfx.re/session/sso_provider' login.log
           grep -q 'not the portal.cfx.re/authenticate address' login.log
