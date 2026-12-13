@@ -226,7 +226,7 @@ if (!demo && !app.requestSingleInstanceLock()) {
       minWidth: 980,
       minHeight: 640,
       backgroundColor: '#000000',
-      title: 'FiveM Portal Push',
+      title: 'FiveM Portal Check',
       icon: app.isPackaged ? undefined : join(app.getAppPath(), 'build/icon.png'),
       autoHideMenuBar: true,
       webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: true, additionalArguments: demo ? ['--portal-push-demo'] : [] }

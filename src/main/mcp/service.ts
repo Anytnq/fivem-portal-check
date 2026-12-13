@@ -19,7 +19,7 @@ export function mcpState(): McpState {
 
 /** The command that adds the server to Claude Code; it holds the token, so it only goes to the clipboard. */
 export function mcpCommand(): string {
-  return `claude mcp add --transport http --scope user portal-push ${mcpUrl(getConfig().mcp.port)} --header "Authorization: Bearer ${mcpToken()}"`
+  return `claude mcp add --transport http --scope user portal-check ${mcpUrl(getConfig().mcp.port)} --header "Authorization: Bearer ${mcpToken()}"`
 }
 
 async function stop(): Promise<void> {

@@ -8,7 +8,7 @@
     <path d="M128 158V58M88 98l40-40 40 40" fill="none" stroke="#36ff9f" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
-  <text x="372" y="168" fill="#ffffff" font-size="64" font-weight="700" letter-spacing="-1">FiveM Portal Push</text>
+  <text x="372" y="168" fill="#ffffff" font-size="64" font-weight="700" letter-spacing="-1">FiveM Portal Check</text>
   <text x="374" y="216" fill="#a1a1a8" font-size="24">Keep your FiveM server scripts up to date from the Cfx.re Portal</text>
   <text x="374" y="248" fill="#a1a1a8" font-size="24">and GitHub with one click.</text>
 

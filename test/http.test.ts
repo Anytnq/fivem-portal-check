@@ -53,7 +53,7 @@ describe('HTTP endpoint', () => {
   it('answers initialize and a tool call with the token', async () => {
     const init = await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } })
     expect(init.status).toBe(200)
-    expect((await init.json()).result.serverInfo.name).toBe('fivem-portal-push')
+    expect((await init.json()).result.serverInfo.name).toBe('fivem-portal-check')
     const call = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'find_portal_assets', arguments: { search: 'hud' } } })
     expect(call.status).toBe(200)
     expect((await call.json()).result.content[0].text).toContain('tgiann-hud')

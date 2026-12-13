@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="FiveM Portal Push" width="100%">
+  <img src="docs/banner.svg" alt="FiveM Portal Check" width="100%">
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/TGIANN/fivem-portal-push?style=flat-square&color=36ff9f&labelColor=111"></a>
-  <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/TGIANN/fivem-portal-push/total?style=flat-square&color=36ff9f&labelColor=111"></a>
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Anytnq/fivem-portal-check?style=flat-square&color=36ff9f&labelColor=111"></a>
+  <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Anytnq/fivem-portal-check/total?style=flat-square&color=36ff9f&labelColor=111"></a>
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows-36ff9f?style=flat-square&labelColor=111">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-36ff9f?style=flat-square&labelColor=111">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-36ff9f?style=flat-square&labelColor=111"></a>
@@ -38,7 +38,7 @@
 
 ## Why
 
-Keeping a FiveM server current used to mean opening the portal, checking every script you bought for a new version, downloading each zip, unpacking it over the old folder and hoping you kept your `config.lua`. FiveM Portal Push compares the scripts in your server folders with the assets granted to you, shows what is outdated and installs new versions with one click, or every hour on its own.
+Keeping a FiveM server current used to mean opening the portal, checking every script you bought for a new version, downloading each zip, unpacking it over the old folder and hoping you kept your `config.lua`. FiveM Portal Check compares the scripts in your server folders with the assets granted to you, shows what is outdated and installs new versions with one click, or every hour on its own.
 
 ## Features
 
@@ -66,8 +66,8 @@ The bar on the left has two pages: **Server** keeps the scripts in your server f
 
 ## Install
 
-1. Download the latest **`FiveM-Portal-Push-Setup-x.y.z.exe`** (installer) or **`FiveM-Portal-Push-x.y.z-portable.exe`** from [Releases](../../releases).
-2. Download **`FiveM-Portal-Push-Connector-x.y.z.zip`** from the same release and extract it.
+1. Download the latest **`FiveM-Portal-Check-Setup-x.y.z.exe`** (installer) or **`FiveM-Portal-Check-x.y.z-portable.exe`** from [Releases](../../releases).
+2. Download **`FiveM-Portal-Check-Connector-x.y.z.zip`** from the same release and extract it.
 3. Open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick the extracted folder. The installed app also ships the extension; `...` → **Open browser extension folder** shows where.
 4. Start the app, click **Log in with browser**, then add your server folder on the **Server** page.
 
@@ -86,13 +86,13 @@ Ask your AI assistant about your portal assets: *"which versions of tgiann-hud c
 1. Open **Settings**, **AI tools (MCP)** and switch on **MCP server**. It listens on `http://127.0.0.1:47823/mcp`; change the port there if another program uses it.
 2. Press **Copy Claude Code command** and paste it in a terminal. It looks like this, with your own token:
    ```
-   claude mcp add --transport http --scope user portal-push http://127.0.0.1:47823/mcp --header "Authorization: Bearer <token>"
+   claude mcp add --transport http --scope user portal-check http://127.0.0.1:47823/mcp --header "Authorization: Bearer <token>"
    ```
 3. Other clients take the same URL and header. In a project's `.mcp.json`, for example:
    ```json
    {
      "mcpServers": {
-       "portal-push": {
+       "portal-check": {
          "type": "http",
          "url": "http://127.0.0.1:47823/mcp",
          "headers": { "Authorization": "Bearer <token>" }
@@ -220,9 +220,10 @@ To force a version, add a `Release-As: 1.4.0` line at the end of a commit messag
 
 ## License
 
-[MIT with the Commons Clause](LICENSE). You can use FiveM Portal Push for anything, and you can change it and share your changes. You can not sell it, or a version of it, or charge for a service that is mostly this app. Keep the license notice in copies and forks.
+[MIT with the Commons Clause](LICENSE). You can use FiveM Portal Check for anything, and you can change it and share your changes. You can not sell it, or a version of it, or charge for a service that is mostly this app. Keep the license notice in copies and forks.
 
 ## Credits
 
 - The portal endpoints were first mapped by [Tynopia/cfx-portal-upload](https://github.com/Tynopia/cfx-portal-upload) (MIT).
+- Started as a fork of [TGIANN/fivem-portal-push](https://github.com/TGIANN/fivem-portal-push); the data folder still carries that name, so an existing install keeps its settings.
 - Built with [Claude Code](https://claude.com/claude-code).

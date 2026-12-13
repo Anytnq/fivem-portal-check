@@ -99,7 +99,7 @@ export default function AccountButton({ auth, waiting, error, onLogin, onCancel,
               Open log file
             </MenuItem>
             <p className="px-2.5 pt-1.5 pb-1 text-caption text-label-2">
-              Browser login needs the FiveM Portal Push extension once: chrome://extensions, turn on Developer mode, Load unpacked, pick that folder.
+              Browser login needs the FiveM Portal Check extension once: chrome://extensions, turn on Developer mode, Load unpacked, pick that folder.
             </p>
           </Popover.Content>
         </Popover.Portal>

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "FiveM Portal Push Connector",
+  "name": "FiveM Portal Check Connector",
   "version": "1.0.0",
-  "description": "Confirms FiveM Portal Push logins with this browser's Cfx.re forum session.",
+  "description": "Confirms FiveM Portal Check logins with this browser's Cfx.re forum session.",
   "permissions": [
     "tabs"
   ],
@@ -36,6 +36,6 @@
       "16": "icons/icon16.png",
       "32": "icons/icon32.png"
     },
-    "default_title": "FiveM Portal Push Connector"
+    "default_title": "FiveM Portal Check Connector"
   }
 }
