@@ -140,7 +140,9 @@ function real(path: string): string {
   try {
     return realpathSync.native(path)
   } catch {
-    return resolve(path)
+    // A folder that does not exist yet: resolve the part that does, so it compares with resolved folders.
+    const abs = resolve(path)
+    return dirname(abs) === abs ? abs : join(real(dirname(abs)), basename(abs))
   }
 }
 
